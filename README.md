@@ -674,3 +674,4 @@ Every major component is implemented and tested before moving to the next layer.
 - Stress test covering 500 inserted records, 20 larger updates, deletions, compaction, page reuse, and reload verification
 
 **Chapter 4 verification:** 28 dedicated tests across the four focused test suites, the PageManager self-test, and 11 storage stress-test checks passed. The stress test recovered 424 remaining original records after updates and deletions. This describes the tests run for the current implementation; it is not a claim of production-grade reliability.
+-----------------------------
