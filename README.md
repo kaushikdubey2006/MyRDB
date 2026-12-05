@@ -675,3 +675,77 @@ Every major component is implemented and tested before moving to the next layer.
 
 **Chapter 4 verification:** 28 dedicated tests across the four focused test suites, the PageManager self-test, and 11 storage stress-test checks passed. The stress test recovered 424 remaining original records after updates and deletions. This describes the tests run for the current implementation; it is not a claim of production-grade reliability.
 -----------------------------
+Chapter 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
+The SQL Engine is responsible for processing SQL queries and coordinating their execution inside a DBMS.
+
+For example:
+SELECT name
+FROM students
+WHERE id = 10;
+
+
+When this query is submitted, the DBMS doesn't directly search the database. It passes through multiple processing stages.
+1. Main Components of SQL Engine
+SQL Query
+
+Parser
+
+Semantic Analyzer
+
+Query Optimizer
+
+Query Executor
+
+Storage Engine
+
+Result
+
+
+Component	Responsibility
+Parser	Checks SQL syntax and creates a structured representation.
+Semantic Analyzer	Validates tables, columns and data types.
+Query Optimizer	Selects an efficient execution strategy.
+Query Executor	Executes the selected operations.
+Storage Engine	Reads and manages database records and pages.
+
+2. Internal Working
+Consider:
+SELECT name FROM students WHERE id = 10;
+
+
+The processing happens as follows:
+1. Parser: Identifies SELECT, FROM, WHERE and their associated values.
+2. Semantic Analyzer: Checks whether students and name exist.
+3. Optimizer: Decides whether to use an index or scan the table.
+4. Executor: Performs the required operations.
+5. Storage Engine: Retrieves the matching record.
+6. Result: Returns the name to the user.
+3. Connection with MySQL
+MySQL separates SQL query processing from storage-engine responsibilities.
+- MySQL SQL layer handles parsing, validation, optimization and query execution coordination.
+- InnoDB handles storage, indexes, pages, transactions and recovery.
+This separation allows MySQL to work with different storage engines.
+4. Connection with MyRDB
+We already developed the storage foundation in Chapters 1–4.
+
+Our planned architecture:
+CLI / Workbench
+
+SQL Engine
+
+Parser → Validator → Optimizer → Executor
+
+Storage Engine
+
+PageManager → Page → Records
+
+Binary Database Files
+
+We will gradually implement the SQL components and connect them to the existing storage engine. No existing storage code needs to be rewritten unnecessarily.
+5. Important Differences
+SQL Engine	Storage Engine
+Processes SQL queries	Manages stored data
+Understands SQL	Understands pages and records
+Creates execution plans	Performs physical data access
+Coordinates query execution	Handles storage operations
+----
