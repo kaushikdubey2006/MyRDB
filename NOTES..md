@@ -2,12 +2,14 @@ MyRDB — MASTER DEVELOPMENT & LEARNING NOTES
 
 Project: MyRDB — Custom Relational Database Management System
 Language: Python
-Current Development: Chapters 1–3 Completed; Chapter 4.1–4.3 Theory Covered
-Documentation Type: Live Development Notes
--------------
-CHAPTER 1 — PROJECT FOUNDATION & CONFIGURATION
+Current Development: Chapters 1–4 completed; Chapter 5.1–5.4 theory covered
+Documentation Type: Master Technical Documentation and Development Notes
 
-1.1 Objective
+
+# Chapter 1 — Project Foundation & Configuration
+
+
+## 1.1 Objective
 
 The objective of Chapter 1 is to create the basic foundation of MyRDB.
 
@@ -29,8 +31,9 @@ config.py
 ```
 
 The configuration values defined here can be imported by other MyRDB modules.
--------------
-1.2 Configuration
+
+
+## 1.2 Configuration
 
 Configuration means defining common settings and constants used throughout the system.
 
@@ -38,7 +41,8 @@ In MyRDB, configuration is stored in:
 
 Other modules can import these values when required.
 
-Why use centralized configuration?
+
+### Why use centralized configuration?
 
 Without centralized configuration, different modules might independently define:
 
@@ -61,11 +65,13 @@ This provides:
 3. Easier modification
 4. Centralized control
 
-Example
+
+### Example
 
 This tells the storage engine that every MyRDB page has a fixed size of 4096 bytes.
--------------
-1.3 Use of Configuration in MyRDB
+
+
+## 1.3 Use of Configuration in MyRDB
 
 The configuration system defines values such as:
 
@@ -81,7 +87,8 @@ The configuration system defines values such as:
 
 These values can then be used by different components.
 
-Basic Flow
+
+### Basic Flow
 
 ```text
 config.py
@@ -96,8 +103,9 @@ Other Engine Components
 ```
 
 Database components use centralized settings rather than defining storage parameters independently.
--------------
-1.4 PAGE_SIZE
+
+
+## 1.4 PAGE_SIZE
 
 `PAGE_SIZE` defines the size of one database page.
 
@@ -111,7 +119,8 @@ fixed-size pages.
 
 Database files are divided into these pages.
 
-Example
+
+### Example
 
 ```text
 Database File
@@ -124,7 +133,8 @@ Database File
 
 Each page has the same fixed size.
 
-Why fixed-size pages?
+
+### Why fixed-size pages?
 
 Fixed-size pages make:
 
@@ -148,14 +158,16 @@ PAGE_SIZE = 4096
 Page Offset = 2 × 4096
             = 8192 bytes
 ```
--------------
-1.5 PAGE_MAGIC
+
+
+## 1.5 PAGE_MAGIC
 
 `PAGE_MAGIC` is a special sequence of bytes used to identify the MyRDB format.
 
 It helps the engine determine whether a page contains data belonging to the expected MyRDB format.
 
-Uses
+
+### Uses
 
 `PAGE_MAGIC` helps:
 
@@ -164,7 +176,8 @@ Uses
 3. Validate page headers.
 4. Detect incompatible or unexpected data.
 
-Basic Checking
+
+### Basic Checking
 
 ```text
 Read Page
@@ -178,7 +191,8 @@ Yes      No
 Valid    Error
 ```
 
-Important
+
+### Important
 
 `PAGE_MAGIC` is not a security feature.
 
@@ -189,8 +203,9 @@ PAGE_MAGIC
 =
 "Is this a MyRDB page?"
 ```
--------------
-1.6 FORMAT_VERSION
+
+
+## 1.6 FORMAT_VERSION
 
 `FORMAT_VERSION` identifies the version of MyRDB's binary storage format.
 
@@ -198,7 +213,8 @@ The storage format defines how data is organized inside database pages and files
 
 If the storage format changes in a later version, the database engine needs a way to determine which format it is reading.
 
-Why is versioning needed?
+
+### Why is versioning needed?
 
 Suppose MyRDB currently uses:
 
@@ -214,7 +230,8 @@ MYDB + Version 2
 
 The engine can use the version number to determine how the stored data should be interpreted.
 
-Example
+
+### Example
 
 ```text
 MYDB + Version 1 → Current MyRDB format
@@ -228,8 +245,9 @@ PAGE_MAGIC
 FORMAT_VERSION
 → Which version of that format?
 ```
--------------
-1.7 Data Directory
+
+
+## 1.7 Data Directory
 
 The Data Directory is the main location where MyRDB stores persistent database-related files.
 
@@ -251,15 +269,17 @@ It can contain:
 3. Backup files
 4. Checkpoint information
 
-Implementation
+
+### Implementation
 
 ```text
 DATA_DIR = Path("data")
 ```
 
 The path is defined in `config.py`.
--------------
-1.8 Database File Extension
+
+
+## 1.8 Database File Extension
 
 The database file extension identifies MyRDB database files.
 
@@ -273,7 +293,8 @@ company.db
 
 The `.db` extension is a naming convention used to identify database storage files.
 
-Use
+
+### Use
 
 It helps MyRDB:
 
@@ -281,31 +302,36 @@ It helps MyRDB:
 2. Organize database storage.
 3. Manage database file names.
 
-Implementation
+
+### Implementation
 
 The extension is defined in `config.py`.
 
 Actual database file creation is handled by the storage/database components.
--------------
-1.9 Index File Extension
+
+
+## 1.9 Index File Extension
 
 The index file extension is used for persistent index files.
 
-Example
+
+### Example
 
 ```text
 students.idx
 ```
 
-Use
+
+### Use
 
 The extension can be used for storing persistent index information such as B+ Tree data.
 
 The index storage mechanism is separate from the extension itself.
 
 The extension simply defines the expected naming convention.
--------------
-1.10 WAL File
+
+
+## 1.10 WAL File
 
 WAL = Write-Ahead Log
 
@@ -321,7 +347,8 @@ INSERT / UPDATE / DELETE
     Database Page
 ```
 
-Why WAL?
+
+### Why WAL?
 
 WAL is mainly associated with:
 
@@ -350,8 +377,9 @@ A WAL is a recovery log.
 A backup is a separate stored copy of database data.
 
 The WAL location is configured in Chapter 1, while the actual WAL mechanism belongs to the recovery/transaction system.
--------------
-1.11 Backup Directory
+
+
+## 1.11 Backup Directory
 
 The Backup Directory is the location where database backup copies are stored.
 
@@ -362,15 +390,17 @@ data/
 └── backups/
 ```
 
-Use
+
+### Use
 
 A backup system can use this directory to store saved copies of database data.
 
 This provides a location for restoration-related files.
 
 The directory path itself is part of the project configuration.
--------------
-1.12 Checkpoint Directory
+
+
+## 1.12 Checkpoint Directory
 
 The Checkpoint Directory stores checkpoint-related information used during database recovery.
 
@@ -381,13 +411,15 @@ data/
 └── checkpoints/
 ```
 
-Use
+
+### Use
 
 Checkpoints can help make crash recovery more efficient by providing a known recovery state.
 
 The directory is configured at the foundation level.
--------------
-CHAPTER 1 — IMPLEMENTATION SUMMARY
+
+
+# Chapter 1 — Implementation Summary
 
 The configuration foundation established:
 
@@ -410,10 +442,11 @@ The chapter established the common configuration layer required by the rest of M
 
 Status: ✅ Complete
 
--------------
-CHAPTER 2 — STORAGE & PAGE MANAGEMENT
 
-2.1 Storage Layer Objective
+# Chapter 2 — Storage & Page Management
+
+
+## 2.1 Storage Layer Objective
 
 The Storage Layer is responsible for managing how database data is stored and retrieved from disk.
 
@@ -433,7 +466,8 @@ Disk
 
 The storage layer connects logical database operations to physical disk storage.
 
-Main Responsibilities
+
+### Main Responsibilities
 
 The storage layer is responsible for:
 
@@ -446,8 +480,9 @@ The storage layer is responsible for:
 7. Storing records.
 
 Page-based storage provides a predictable unit for physical storage.
--------------
-2.2 Page Structure / Page Layout
+
+
+## 2.2 Page Structure / Page Layout
 
 A page is a fixed-size unit of database storage.
 
@@ -478,27 +513,33 @@ Basic Page Structure
        4096 bytes
 ```
 
-Main Sections
 
-Page Header
+### Main Sections
+
+
+### Page Header
 
 Contains metadata about the page.
 
-Record Data
+
+### Record Data
 
 Contains the actual database records.
 
-Free Space
+
+### Free Space
 
 Contains unused space available for storing or modifying records.
 
-Slot Directory
+
+### Slot Directory
 
 Contains information required to locate records inside the page.
 
 Record and slot management is covered in Chapter 3.
--------------
-2.3 Page Header
+
+
+## 2.3 Page Header
 
 The Page Header is the metadata section at the beginning of a database page.
 
@@ -509,7 +550,9 @@ Magic
 Version
 Page ID
 Record Count
-Free Space
+
+### Free Space
+
 ```
 
 Example Layout
@@ -529,13 +572,15 @@ Example Layout
 └──────────────────────┘
 ```
 
-Chapter 1 Connection
+
+# Chapter 1 Connection
 
 The Page Header uses the configuration values:
 
 These values allow MyRDB to identify and validate stored pages.
--------------
-2.4 Binary Data & struct
+
+
+## 2.4 Binary Data & struct
 
 Database pages are ultimately stored as binary data.
 
@@ -545,7 +590,8 @@ Instead, the values must be converted into bytes.
 
 Python provides the `struct` module for this purpose.
 
-Packing
+
+### Packing
 
 ```text
 Python Values
@@ -555,7 +601,8 @@ struct.pack()
 Bytes
 ```
 
-Unpacking
+
+### Unpacking
 
 ```text
 Bytes
@@ -568,7 +615,9 @@ Python Values
 MyRDB Storage Flow
 
 ```text
-Page Header
+
+### Page Header
+
      ↓
 struct.pack()
      ↓
@@ -589,7 +638,8 @@ struct.unpack()
 Page Header Values
 ```
 
-Important
+
+### Important
 
 `struct` performs conversion.
 
@@ -598,8 +648,9 @@ It does not itself write data to the database file.
 File operations such as:
 
 perform the actual file I/O.
--------------
-2.5 Page Header Binary Layout
+
+
+## 2.5 Page Header Binary Layout
 
 The Page Header contains five fields.
 
@@ -625,7 +676,8 @@ Therefore:
 PAGE_HEADER_SIZE = 16 bytes
 ```
 
-Binary Layout
+
+### Binary Layout
 
 ```text
 Byte 0–3
@@ -646,10 +698,13 @@ Record Count
 
 Byte 12–15
     ↓
-Free Space
+
+### Free Space
+
 ```
 
-Remaining Page Space
+
+### Remaining Page Space
 
 Since the page is 4096 bytes:
 
@@ -658,8 +713,9 @@ Since the page is 4096 bytes:
 ```
 
 These remaining bytes are available for the rest of the page layout.
--------------
-2.6 Field Sizes & Struct Format
+
+
+## 2.6 Field Sizes & Struct Format
 
 Python's `struct` module uses format codes to describe binary fields.
 
@@ -683,7 +739,8 @@ Combined:
 "<4sHIHI"
 ```
 
-Meaning
+
+### Meaning
 
 ```text
 4s → Magic
@@ -693,7 +750,8 @@ H  → Record Count
 I  → Free Space
 ```
 
-Example
+
+### Example
 
 The values represent:
 
@@ -707,7 +765,8 @@ Free Space   = 2000
 
 These values are converted into a fixed binary representation.
 
-Important
+
+### Important
 
 ```text
 struct.pack()
@@ -727,8 +786,9 @@ Again:
 struct → conversion
 File I/O → actual file access
 ```
--------------
-2.7 Byte Order / Endianness
+
+
+## 2.7 Byte Order / Endianness
 
 New Concept
 
@@ -744,8 +804,9 @@ When MyRDB converts values such as:
 into bytes, the byte order must be defined.
 
 There are two common byte orders.
--------------
-Little-Endian
+
+
+### Little-Endian
 
 The least significant byte is stored first.
 
@@ -760,8 +821,9 @@ Little-Endian representation:
 ```text
 78 56 34 12
 ```
--------------
-Big-Endian
+
+
+### Big-Endian
 
 The most significant byte is stored first.
 
@@ -770,8 +832,9 @@ Big-Endian representation:
 ```text
 12 34 56 78
 ```
--------------
-Why Does MyRDB Need Endianness?
+
+
+### Why Does MyRDB Need Endianness?
 
 MyRDB stores pages as binary data.
 
@@ -779,19 +842,23 @@ Therefore, the database format must define how multi-byte numbers are represente
 
 A fixed byte order ensures predictable interpretation of the binary format.
 
-MyRDB Choice
+
+### MyRDB Choice
 
 MyRDB uses:
 
 ```text
-Little-Endian
+
+### Little-Endian
+
 ```
 
 Therefore, the struct format becomes:
 
 The `<` specifies Little-Endian.
--------------
-2.8 Page Header Implementation Design
+
+
+## 2.8 Page Header Implementation Design
 
 The Page Header is represented using a Python class.
 
@@ -805,7 +872,8 @@ record_count
 free_space
 ```
 
-Packing
+
+### Packing
 
 ```text
 PageHeader Object
@@ -817,7 +885,8 @@ struct.pack()
 Database Page
 ```
 
-Unpacking
+
+### Unpacking
 
 ```text
 16 Bytes
@@ -834,8 +903,9 @@ storage/page_engine.py
 ```
 
 The header therefore acts as the metadata layer for each physical page.
--------------
-2.9 Page Creation & Initialization
+
+
+## 2.9 Page Creation & Initialization
 
 Page initialization means preparing a new empty page for database use.
 
@@ -843,7 +913,8 @@ MyRDB creates pages of:
 
 Every new page contains a Page Header.
 
-Initial Values
+
+### Initial Values
 
 ```text
 record_count = 0
@@ -853,7 +924,8 @@ The page initially contains no active records.
 
 The page also receives a `page_id` that identifies it.
 
-Initialization Flow
+
+### Initialization Flow
 
 ```text
 New Page Required
@@ -870,8 +942,9 @@ Page Ready
 ```
 
 This creates the physical foundation on which records can later be stored.
--------------
-2.10 Page Read / Write
+
+
+## 2.10 Page Read / Write
 
 File I/O means reading data from and writing data to a file.
 
@@ -890,12 +963,14 @@ Retrieves page bytes from the database file.
 `seek()`
 
 Moves to a specific position in the file.
--------------
-Page Offset
+
+
+### Page Offset
 
 Because pages have fixed size, the position of a page can be calculated.
 
-Example
+
+### Example
 
 ```text
 Page ID = 2
@@ -907,7 +982,8 @@ Offset = 2 × 4096
 
 Therefore, Page 2 begins at byte 8192 of the database file.
 
-Important Difference
+
+### Important Difference
 
 ```text
 struct
@@ -924,8 +1000,9 @@ bytes ↔ disk file
 ```
 
 Both are required for binary database storage.
--------------
-2.11 Page Validation
+
+
+## 2.11 Page Validation
 
 Page Validation checks whether a page is a valid MyRDB page.
 
@@ -937,7 +1014,8 @@ Validation helps detect:
 4. Wrong page IDs
 5. Unsupported versions
 
-Main Checks
+
+### Main Checks
 
 | Check     | Expected          |
 | --------- | ----------------- |
@@ -963,19 +1041,22 @@ Valid Page ✓
 ```
 
 If a validation check fails, MyRDB generates an appropriate error.
--------------
-2.12 Page Testing
+
+
+## 2.12 Page Testing
 
 Testing verifies that the storage system behaves correctly.
 
-Page Creation Test
+
+### Page Creation Test
 
 Verify:
 
 1. Page is created.
 2. Page size is 4096 bytes.
 
-Header Test
+
+### Header Test
 
 Verify:
 
@@ -985,7 +1066,8 @@ Verify:
 4. Record Count
 5. Free Space
 
-Pack/Unpack Test
+
+### Pack/Unpack Test
 
 ```text
 Python Values
@@ -1046,8 +1128,9 @@ Compare Results
      ↓
 PASS ✓
 ```
--------------
-CHAPTER 2 — IMPLEMENTATION RESULT
+
+
+# Chapter 2 — Implementation Result
 
 The page engine successfully established:
 
@@ -1073,12 +1156,14 @@ This ensures loaded metadata reflects the values actually stored on disk.
 
 Status: ✅ Complete
 
--------------
-CHAPTER 3 — RECORD & SLOT MANAGEMENT
 
-Chapter 2 established page-level storage.
+# Chapter 3 — Record & Slot Management
 
-Chapter 3 moves from:
+
+# Chapter 2 established page-level storage.
+
+
+# Chapter 3 moves from:
 
 ```text
 "I can store pages."
@@ -1089,8 +1174,9 @@ to:
 ```text
 "I can store actual records inside pages."
 ```
--------------
-3.1 Record Storage Objective
+
+
+## 3.1 Record Storage Objective
 
 What is a Record?
 
@@ -1100,7 +1186,7 @@ Example:
 
 ```text
 Students
--------------
+
 ID      Name       Age
 101     Aman       20
 ```
@@ -1112,16 +1198,18 @@ The following:
 ```
 
 is one record.
--------------
+
 Why Is Record Storage Needed?
 
-Chapter 2 focused on pages.
+
+# Chapter 2 focused on pages.
 
 However, a page itself is not a database row.
 
 A page is a physical storage unit.
 
-Chapter 3 introduces the mechanism required to store actual database records inside those pages.
+
+# Chapter 3 introduces the mechanism required to store actual database records inside those pages.
 
 Record vs Page
 
@@ -1131,7 +1219,7 @@ Record vs Page
 | Contains field values    | Contains records and metadata      |
 | Example: `101, Aman, 20` | Example: 4096-byte page            |
 | Logical concept          | Physical storage concept           |
--------------
+
 Record Identification
 
 A record will be physically referenced using:
@@ -1159,8 +1247,9 @@ Small Example
 This represents a logical record.
 
 It is not yet physically stored inside a page.
--------------
-3.2 Record Structure
+
+
+## 3.2 Record Structure
 
 What is Record Structure?
 
@@ -1184,7 +1273,7 @@ ID   → 101
 Name → Aman
 Age  → 20
 ```
--------------
+
 Why Is Record Structure Needed?
 
 MyRDB needs to know:
@@ -1194,7 +1283,7 @@ MyRDB needs to know:
 3. What data type each field has.
 4. How the record should be serialized.
 5. How the record should be reconstructed after reading.
--------------
+
 Record Structure vs Record Storage
 
 These are different concepts.
@@ -1239,7 +1328,9 @@ Record Structure
       ↓
 Record Values
       ↓
-Serialization
+
+### Serialization
+
       ↓
 Physical Storage
 ```
@@ -1251,25 +1342,29 @@ Output:
 ```text
 Aman
 ```
--------------
-3.3 Record Serialization
+
+
+## 3.3 Record Serialization
 
 What is Serialization?
 
 Serialization is the process of converting a logical record into a byte representation that can be stored on disk.
 
-Basic Flow
+
+### Basic Flow
 
 ```text
 Logical Record
       ↓
-Serialization
+
+### Serialization
+
       ↓
 Bytes
       ↓
 Page / Disk
 ```
--------------
+
 Why Is Serialization Needed?
 
 A database file stores binary data.
@@ -1279,7 +1374,7 @@ A Python dictionary such as:
 cannot simply be written to the binary page in its Python-object form.
 
 Therefore, MyRDB converts the record into bytes.
--------------
+
 Simple Example
 
 Output:
@@ -1289,15 +1384,18 @@ b'101,Aman,20'
 ```
 
 The string has been converted into bytes.
--------------
-Deserialization
+
+
+### Deserialization
 
 The reverse process is called deserialization.
 
 ```text
 Bytes
   ↓
-Deserialization
+
+### Deserialization
+
   ↓
 Logical Record
 ```
@@ -1309,20 +1407,25 @@ Output:
 ```text
 101,Aman,20
 ```
--------------
-Chapter 2 Connection
+
+
+# Chapter 2 Connection
 
 Serialization was already introduced in Chapter 2.
 
-Chapter 2
+
+# Chapter 2
 
 ```text
-Page Header
+
+### Page Header
+
       ↓
 Bytes
 ```
 
-Chapter 3
+
+# Chapter 3
 
 ```text
 Record
@@ -1336,7 +1439,7 @@ Therefore:
 | --------- | ------------------- |
 | Chapter 2 | Page Header → Bytes |
 | Chapter 3 | Record → Bytes      |
--------------
+
 Important Note
 
 The `"101,Aman,20"` example is only a simple learning example.
@@ -1349,12 +1452,14 @@ A complete database record format needs a structured binary representation capab
 4. Record boundaries
 
 The current implementation provides the foundation for this concept.
--------------
-3.4 Slot Directory
+
+
+## 3.4 Slot Directory
 
 A Slot Directory stores the location information needed to find records inside a page. Each slot entry maps a page-local Slot ID to a record's offset and length.
 
-Example
+
+### Example
 
 ```text
 Slot 0 → Offset 100, Length 20
@@ -1375,7 +1480,8 @@ Record-location flow: Page ID → Slot ID → Slot entry → Offset and Length �
 
 The Slot Directory is separate from the record data itself: it tells the engine where the bytes are, not what the record's field values mean.
 
-3.5 Slot ID
+
+## 3.5 Slot ID
 
 A Slot ID identifies a record's slot within a particular page. It is an internal storage identifier, not the record's Primary Key.
 
@@ -1391,7 +1497,8 @@ Key relationship: Page ID → Slot ID → Slot Entry → Offset and Length → R
 
 A Slot ID identifies the page-local slot; its slot entry supplies the physical location details.
 
-3.6 Record Offset & Length
+
+## 3.6 Record Offset & Length
 
 Offset is the starting byte position of a record inside its page. Length is the number of bytes occupied by that record.
 
@@ -1407,12 +1514,13 @@ For a 4096-byte page, Page 5 starts at 5 × 4096 = 20480 bytes. If the record of
 
 The physical location flow is Page ID → page offset in file → Slot ID → slot entry → record offset and length → record bytes. Offset answers “where do I start?”; length answers “how many bytes do I read?”
 
-3.7 Free Space Management
+
+## 3.7 Free Space Management
 
 Free Space is the unused space available inside a page for storing records.
 
 MyRDB must check free space before inserting or updating a record.
--------------
+
 Required Space
 
 Required space includes:
@@ -1430,8 +1538,9 @@ Required Space
 =
 Record Size + Slot Entry Size
 ```
--------------
-Example
+
+
+### Example
 
 Suppose:
 
@@ -1455,7 +1564,7 @@ Since:
 ```
 
 the record fits.
--------------
+
 If Space Is Insufficient
 
 Suppose:
@@ -1476,7 +1585,7 @@ Not enough space
    ↓
 Find/Create another page
 ```
--------------
+
 Free Space Changes
 
 INSERT
@@ -1500,7 +1609,7 @@ Free space may:
 3. Remain approximately similar
 
 depending on the new serialized record size.
--------------
+
 Main Flow
 
 ```text
@@ -1514,8 +1623,9 @@ Store Record + Slot Entry
 ```
 
 Free-space management therefore determines whether a page can accommodate a record operation.
--------------
-3.8 Record Insert
+
+
+## 3.8 Record Insert
 
 Record Insert stores a new logical record inside a page. A future SQL INSERT request must be parsed and converted into a record before physical storage.
 
@@ -1543,7 +1653,8 @@ If the current page cannot fit the record, the storage system must look for anot
 
 The current record encoding is a simple learning format and is not yet a robust general-purpose binary record format.
 
-3.9 Record Read
+
+## 3.9 Record Read
 
 Record Read retrieves an existing record using its physical location and reconstructs the logical values.
 
@@ -1552,7 +1663,9 @@ Read Flow
 ```text
 Page ID + Slot ID
        ↓
-Slot Directory
+
+### Slot Directory
+
        ↓
 Offset + Length
        ↓
@@ -1567,7 +1680,8 @@ For example, if a slot contains offset 100 and length 15, the engine reads 15 by
 
 Deserialization reverses the record serialization process. INSERT converts a logical record into bytes for storage; READ retrieves those bytes and converts them back into a logical record. The slot directory provides the location, while the record format determines how the bytes are interpreted.
 
-3.10 Record Update
+
+## 3.10 Record Update
 
 Record Update modifies an existing stored record. A request such as changing a student's age requires the engine to locate the row, read it, modify its values, serialize the updated record, and store the result.
 
@@ -1591,7 +1705,8 @@ Updates are more complicated than reads because the serialized size may change. 
 
 An UPDATE therefore does not guarantee that the same physical bytes are overwritten. The safe approach depends on record size, free space, and the storage design.
 
-3.11 Record Delete
+
+## 3.11 Record Delete
 
 Record Delete makes an existing record inactive and allows its storage to become reusable. The engine locates the record through its page and slot, marks it deleted, updates the slot state and page metadata, and maintains free-space information.
 
@@ -1619,7 +1734,8 @@ Logical deletion means the record is no longer active or visible. Physical erasu
 
 Free-space accounting is not always as simple as adding the deleted record's length. Slot-directory space, fragmentation, and record layout also affect reusable space. MyRDB must keep record state, slot state, and page metadata consistent.
 
-3.12 Testing & Final Implementation
+
+## 3.12 Testing & Final Implementation
 
 The final Chapter 3 implementation was tested using a complete record lifecycle.
 
@@ -1654,7 +1770,7 @@ Test Slot / Space Handling
     ↓
 Validate Page
 ```
--------------
+
 Tested Operations
 
 Record Serialization
@@ -1681,10 +1797,11 @@ New Record
 
 A new record was inserted after deletion.
 
-Page Validation
+
+### Page Validation
 
 The page remained valid after CRUD operations.
--------------
+
 Actual Test Result
 
 ```text
@@ -1736,8 +1853,9 @@ DELETE     → PASS
 NEW INSERT → PASS
 VALIDATION → PASS
 ```
--------------
-CHAPTER 3 — IMPLEMENTATION RESULT
+
+
+# Chapter 3 — Implementation Result
 
 The Chapter 3 implementation added:
 
@@ -1757,24 +1875,35 @@ The page engine now has a record-level storage foundation.
 
 Status: ✅ Complete
 
-Chapter 3 status remains complete at the learning-roadmap level.
--------------
+
+# Chapter 3 status remains complete at the learning-roadmap level.
+
 MYRDB — CURRENT DEVELOPMENT STATE
 
-Chapter 1 — Foundation & Configuration: Complete.
-Chapter 2 — Storage & Page Management: Complete; page creation, binary read/write, header handling, and validation were tested.
-Chapter 3 — Record & Slot Management: Initial page-level CRUD implementation tested successfully. Persistent slot reconstruction, fragmentation handling, and exact free-space accounting still need improvement.
-Chapter 4 — Storage Engine & Database Management: Theory covered through 4.3. Multi-page management, the Page Manager, and persistent allocation are planned and not yet implemented.
 
-CHAPTER 4 — STORAGE ENGINE & DATABASE MANAGEMENT
+# Chapter 1 — Foundation & Configuration: Complete.
+
+
+# Chapter 2 — Storage & Page Management: Complete; page creation, binary read/write, header handling, and validation were tested.
+
+
+# Chapter 3 — Record & Slot Management: Initial page-level CRUD implementation tested successfully. Persistent slot reconstruction, fragmentation handling, and exact free-space accounting still need improvement.
+
+
+# Chapter 4 — Storage Engine & Database Management: Theory covered through 4.3. Multi-page management, the Page Manager, and persistent allocation are planned and not yet implemented.
+
+
+# Chapter 4 — Storage Engine & Database Management
 
 Chapter Objective
 
-Chapter 4 connects the page-level and record-level foundations developed in Chapters 2 and 3 into a broader storage system.
+
+# Chapter 4 connects the page-level and record-level foundations developed in Chapters 2 and 3 into a broader storage system.
 
 The goal is to move from working with an individual page to managing operations across multiple pages and database files.
 
-Chapter 4 Architecture — Target Design
+
+# Chapter 4 Architecture — Target Design
 
 ```text
 Database Manager
@@ -1789,14 +1918,16 @@ Database Files on Disk
 ```
 
 Important: This is the intended architecture. The complete Database Manager, Table Manager, and Storage Engine have not yet been implemented.
--------------
-4.1 Storage Engine Objective
+
+
+## 4.1 Storage Engine Objective
 
 A Storage Engine coordinates how database data is stored, accessed, modified, and maintained in physical storage. It connects page-level and record-level operations into a broader storage system.
 
 Why MyRDB Needs It
 
-Chapter 2 established page creation, reading, writing, and validation. Chapter 3 added record insertion, reading, updating, and deletion within a page. When records span many pages, a higher-level component must choose pages, coordinate operations, and work with database files.
+
+# Chapter 2 established page creation, reading, writing, and validation. Chapter 3 added record insertion, reading, updating, and deletion within a page. When records span many pages, a higher-level component must choose pages, coordinate operations, and work with database files.
 
 Planned Conceptual Flow
 
@@ -1826,12 +1957,13 @@ Component Differences
 - Page Manager: locates, tracks, and allocates pages.
 - Storage Engine: coordinates broader storage operations across these components.
 
-MyRDB Connection
+
+### MyRDB Connection
 
 The existing configuration defines 4096-byte pages, and the page engine provides the lower-level foundation. The full Storage Engine is a target design and is not yet implemented.
 
--------------
-4.2 Multiple Page Management
+
+## 4.2 Multiple Page Management
 
 Multiple Page Management means tracking and coordinating the pages belonging to a database file. A single 4096-byte page cannot hold unlimited records, so the engine must find a suitable page for each insert.
 
@@ -1839,7 +1971,8 @@ Why It Is Needed
 
 For every new record, MyRDB needs to determine which pages belong to the database, whether an existing page has enough free space, and whether a new page must be allocated. Required space includes serialized record bytes, the slot-directory entry, and any other applicable overhead.
 
-Example
+
+### Example
 
 | Page ID | Free space | Required space | Suitable? |
 |---:|---:|---:|---|
@@ -1871,8 +2004,8 @@ Page size is fixed at 4096 bytes, so a page's starting file position is Page ID 
 
 The page offset identifies where the page begins in the database file; the record offset identifies where a record begins inside that page. The full multi-page coordination and persistent page tracking are planned, not yet implemented.
 
--------------
-4.3 Page Allocation and the Page Manager
+
+## 4.3 Page Allocation and the Page Manager
 
 Page allocation assigns a page-sized region of database storage so that data can be stored in it. MyRDB uses fixed-size pages of 4096 bytes. If no existing page has enough usable space for a record and its slot entry, the system may need to allocate another page. This does not mean reserving 4096 bytes of RAM permanently; memory buffers may be used temporarily while reading or writing a page.
 
@@ -1931,7 +2064,6 @@ Persistence Requirement
 
 When a database file is reopened, MyRDB must be able to discover existing pages and reconstruct the metadata needed to manage them. Persistent page tracking and disk-backed allocation have not yet been implemented or tested. Page allocation alone also does not provide transaction safety, crash recovery, or safe concurrent allocation; those require separate mechanisms.
 
-
 Page Selection vs Page Allocation
 
 - Page selection means choosing an already existing page that has sufficient usable space.
@@ -1953,7 +2085,9 @@ Page Allocation Design Considerations
 These are design requirements to verify during implementation, not features already proven by the current tests.
 
 ----------
-4.4 Database files & Persistent page Storage
+
+## 4.4 Database files & Persistent page Storage
+
 1. Database File
 A database file (.db) stores database pages on a storage device. Multiple fixed-size pages can be stored in a single file.
 
@@ -1973,7 +2107,6 @@ Write Page to .db File
         ↓
 Data Stored on Disk
 
-
 - wb: Opens a file for writing and truncates existing contents.
 - r+b: Reads and writes an existing file without truncating it.
 4. Crash and Power Failure
@@ -1985,7 +2118,6 @@ Data Stored on Disk
 5. WAL and Crash Recovery
 Write-Ahead Logging (WAL) records changes before corresponding database pages are written, enabling recovery after interrupted operations.
 Write WAL → Persist Log → Update Page → Recover After Crash
-
 
 MyRDB Implementation Status
 Page-level reading and writing exist from earlier chapters. However, complete page-metadata reconstruction, WAL, and crash recovery still require implementation and testing.
@@ -2003,8 +2135,6 @@ Key difference: The database file stores pages; persistent storage preserves sav
 - Maintain table structure and data types.
 - Map table names to their storage files.
 - Handle nonexistent databases or tables.
-
-
 
  Query flow:
 
@@ -2030,7 +2160,9 @@ Flow: Insert Request → Check Free Space → Select Suitable Page → Insert Re
 
 MyRDB status: Automatic free-space searching across multiple pages still needs implementation and testing.
 ---------------------
-4.7 Insert Across Multiple Pages
+
+## 4.7 Insert Across Multiple Pages
+
 Meaning: Inserting records into different pages of a table when the current page does not have enough free space.
 Why is it needed?
 MyRDB uses fixed-size pages of 4096 bytes. When a page becomes full, the engine must find another suitable page or allocate a new one.
@@ -2052,16 +2184,19 @@ Record       ↓
          Insert Record
 
 
-Example
+### Example
+
 Page ID	Free space
 0	100 bytes
 1	50 bytes
 2	300 bytes
 
 If a record requires 200 bytes, MyRDB selects Page 2.
-MyRDB Connection
+
+### MyRDB Connection
+
 This topic combines page management, free-space searching, page allocation, and record insertion to store records across multiple pages.
--------------
+
 ## 4.8 Read Record Across Pages
 
 Meaning: Reading records from multiple pages when a table's data is distributed across different database pages.
@@ -2162,7 +2297,9 @@ WHERE name = 'Ravi';
 
 If Ravi's record is on Page 1, MyRDB locates that page and deletes the record.
 -----------------------
-4.11 Page Persistence
+
+## 4.11 Page Persistence
+
 Meaning: Page persistence means saving database pages permanently to non-volatile storage so that their data remains available after the application closes or the system restarts.
 
 Why is it needed?
@@ -2180,20 +2317,22 @@ os.fsync()
 Data Persisted to Storage
 
 
-Example
+### Example
+
 MyRDB uses 4096-byte pages. When Page 0 is successfully persisted in students.db, its saved contents can be read again after restarting the application.
 
 Important: file.flush() and os.fsync() help ensure data reaches storage, but crash-safe database recovery also requires mechanisms such as WAL.
 -----------------
 
-Chapter 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
+
+# Chapter 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
+
 The SQL Engine is responsible for processing SQL queries and coordinating their execution inside a DBMS.
 
 For example:
 SELECT name
 FROM students
 WHERE id = 10;
-
 
 When this query is submitted, the DBMS doesn't directly search the database. It passes through multiple processing stages.
 1. Main Components of SQL Engine
@@ -2211,7 +2350,6 @@ Storage Engine
 
 Result
 
-
 Component	Responsibility
 Parser	Checks SQL syntax and creates a structured representation.
 Semantic Analyzer	Validates tables, columns and data types.
@@ -2222,7 +2360,6 @@ Storage Engine	Reads and manages database records and pages.
 2. Internal Working
 Consider:
 SELECT name FROM students WHERE id = 10;
-
 
 The processing happens as follows:
 1. Parser: Identifies SELECT, FROM, WHERE and their associated values.
@@ -2261,15 +2398,18 @@ Creates execution plans	Performs physical data access
 Coordinates query execution	Handles storage operations
 -----
 
-CHAPTER 5-SQL ENGINE AND indexing
-Chapter 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
+
+# CHAPTER 5-SQL ENGINE AND indexing
+
+
+# Chapter 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
+
 The SQL Engine is responsible for processing SQL queries and coordinating their execution inside a DBMS.
 
 For example:
 SELECT name
 FROM students
 WHERE id = 10;
-
 
 When this query is submitted, the DBMS doesn't directly search the database. It passes through multiple processing stages.
 1. Main Components of SQL Engine
@@ -2287,7 +2427,6 @@ Storage Engine
 
 Result
 
-
 Component	Responsibility
 Parser	Checks SQL syntax and creates a structured representation.
 Semantic Analyzer	Validates tables, columns and data types.
@@ -2298,7 +2437,6 @@ Storage Engine	Reads and manages database records and pages.
 2. Internal Working
 Consider:
 SELECT name FROM students WHERE id = 10;
-
 
 The processing happens as follows:
 1. Parser: Identifies SELECT, FROM, WHERE and their associated values.
@@ -2329,8 +2467,10 @@ PageManager → Page → Records
 Binary Database Files
 
 We will gradually implement the SQL components and connect them to the existing storage engine. No existing storage code needs to be rewritten unnecessarily.
-----
-Chapter 5.3 – Schema, Data Types & Record Representation
+
+
+# Chapter 5.3 – Schema, Data Types & Record Representation
+
 1. Schema
 Definition: A schema defines the structure of a database, including its tables, columns, data types and constraints.
 
@@ -2341,7 +2481,6 @@ CREATE TABLE students (
     age INT
 );
 
-
 Here, students is the table, and id, name, and age define its schema.
 2. Data Types
 Definition: A data type specifies what kind of value a column can store.
@@ -2350,7 +2489,6 @@ Example:
 id INT = 101
 name VARCHAR(50) = "Kaushik"
 marks FLOAT = 85.5
-
 
 - INT stores integers.
 - VARCHAR stores variable-length text.
@@ -2364,7 +2502,6 @@ id   = 101
 name = "Kaushik"
 age  = 21
 
-
 This is a logical record. MyRDB must convert it into bytes before storing it in a database page.
 4. Serialization and Deserialization
 Serialization: Converting a structured record into bytes.
@@ -2372,7 +2509,6 @@ Serialization: Converting a structured record into bytes.
 Deserialization: Converting those bytes back into the original record.
 Python Record → Serialization → Bytes
 Bytes → Deserialization → Python Record
-
 
 5. Fixed-Length Records
 Definition: A fixed-length record occupies a predetermined amount of storage.
@@ -2393,7 +2529,6 @@ Example:
 102, "Kaushik Dubey"
 103, "A"
 
-
 The name field requires different storage for each record.
 
 Why useful? It avoids reserving unnecessary space for short values, but requires additional length or offset information.
@@ -2405,7 +2540,9 @@ Data Type Validation
    ↓
 Record Representation
    ↓
-Serialization
+
+### Serialization
+
    ↓
 Bytes
    ↓
@@ -2413,6 +2550,111 @@ Bytes
    ↓
 Binary Database File
 
-
 Remember: Chapter 4 implemented page and record storage. Chapter 5 will connect that storage layer with SQL schemas and data types.
-------
+
+## 5.4 – Record Identification, Physical vs Logical Addressing
+
+### 1. Record Identifier (RID)
+
+**Definition:** A Record Identifier (RID) is a reference used by a database engine to locate a particular record in storage.
+
+In the current MyRDB storage design, a record can be located using a page ID and slot ID:
+
+```text
+(page_id, slot_id)
+```
+
+Example:
+
+```text
+Record: Student 101
+Page ID: 5
+Slot ID: 2
+RID = (5, 2)
+```
+
+This means the record is stored on page 5, in slot 2.
+
+### 2. Physical Addressing
+
+**Definition:** Physical addressing identifies a record by its current storage location, such as its page and slot.
+
+```text
+Database File
+    |
+    └── Page 5
+          ├── Slot 0 → Record A
+          ├── Slot 1 → Record B
+          └── Slot 2 → Record C
+```
+
+A physical address is straightforward to use, but it can change when a record is moved.
+
+### 3. Logical Addressing
+
+**Definition:** Logical addressing identifies a record independently of its current physical storage location.
+
+```text
+Logical Record ID: 1001
+          |
+          ↓
+Location Mapping
+          |
+          ↓
+Page 5, Slot 2
+```
+
+If the record moves, its logical ID can remain the same while its physical-location mapping is updated.
+
+### 4. Physical vs Logical Addressing
+
+| Physical address | Logical address |
+|---|---|
+| Identifies a storage location | Identifies a record identity |
+| Can change when a record moves | Can remain stable |
+| Can directly contain page/slot details | Usually needs a mapping or indirection |
+| Simpler to implement | Requires additional management |
+
+### 5. Stale Record Locator Problem
+
+MyRDB currently supports page and slot reuse. Consider this sequence:
+
+```text
+RID = (5, 2) → Student A
+```
+
+Student A is deleted. Later, the same slot is reused:
+
+```text
+RID = (5, 2) → Student B
+```
+
+An old reference to `(5, 2)` could now accidentally identify Student B. This is a **stale record locator** problem.
+
+### 6. Possible Solutions
+
+One approach is to assign a stable logical Record ID and maintain a mapping to the current physical location:
+
+```text
+Record ID: 1001
+       |
+       ↓
+Location Mapping
+       |
+       ↓
+Page 5, Slot 2
+```
+
+Another approach is to add a generation number to the locator:
+
+```text
+(page_id, slot_id, generation)
+```
+
+When a slot is reused, its generation changes. An old locator can then be recognized as stale.
+
+### 7. MyRDB Connection
+
+The current storage engine uses page and slot locations. Stable logical Record IDs or generation-based locators have **not yet been implemented**. We will inspect the actual storage code before choosing and implementing the final design.
+
+**Key takeaway:** A physical locator tells the engine where a record is now; a logical identifier tells the engine which record it is, even if its location changes.
