@@ -2,8 +2,10 @@ MyRDB — MASTER DEVELOPMENT & LEARNING NOTES
 
 Project: MyRDB — Custom Relational Database Management System
 Language: Python
-Current Development: Chapters 1–4 completed; Chapter 5.1–5.4 theory covered
+Current Development: Chapters 1–4 implementation completed; Chapter 5.1–5.4 overview/theory covered; Chapter 5.5 overview added
 Documentation Type: Master Technical Documentation and Development Notes
+
+Documentation Style: Keep topic explanations clear and concise. Use a simple inline arrow only when it genuinely helps; detailed chapter-wise flow diagrams will be prepared separately when requested.
 
 
 # Chapter 1 — Project Foundation & Configuration
@@ -88,19 +90,6 @@ The configuration system defines values such as:
 These values can then be used by different components.
 
 
-### Basic Flow
-
-```text
-config.py
-   ↓
-Storage Engine
-   ↓
-B+ Tree
-   ↓
-WAL
-   ↓
-Other Engine Components
-```
 
 Database components use centralized settings rather than defining storage parameters independently.
 
@@ -925,21 +914,6 @@ The page initially contains no active records.
 The page also receives a `page_id` that identifies it.
 
 
-### Initialization Flow
-
-```text
-New Page Required
-       ↓
-Create Page Header
-       ↓
-Set Default Values
-       ↓
-Create 4096-Byte Page
-       ↓
-Place Header
-       ↓
-Page Ready
-```
 
 This creates the physical foundation on which records can later be stored.
 
@@ -1024,21 +998,6 @@ Validation helps detect:
 | Version   | Supported version |
 | Page ID   | Requested page ID |
 
-Validation Flow
-
-```text
-Read Page
-    ↓
-Check Size
-    ↓
-Check Magic
-    ↓
-Check Version
-    ↓
-Check Page ID
-    ↓
-Valid Page ✓
-```
 
 If a validation check fails, MyRDB generates an appropriate error.
 
@@ -1230,17 +1189,6 @@ Page ID + Slot ID
 
 The Slot Directory maps the Slot ID to the physical location of the record.
 
-MyRDB Flow
-
-```text
-SQL / Table Fields
-      ↓
-Logical Record
-      ↓
-Record Storage
-      ↓
-Page
-```
 
 Small Example
 
@@ -1319,21 +1267,6 @@ Record Storage
 → How and where it is stored
 ```
 
-MyRDB Flow
-
-```text
-Table Definition
-      ↓
-Record Structure
-      ↓
-Record Values
-      ↓
-
-### Serialization
-
-      ↓
-Physical Storage
-```
 
 Small Example
 
@@ -1351,19 +1284,6 @@ What is Serialization?
 Serialization is the process of converting a logical record into a byte representation that can be stored on disk.
 
 
-### Basic Flow
-
-```text
-Logical Record
-      ↓
-
-### Serialization
-
-      ↓
-Bytes
-      ↓
-Page / Disk
-```
 
 Why Is Serialization Needed?
 
@@ -1610,17 +1530,6 @@ Free space may:
 
 depending on the new serialized record size.
 
-Main Flow
-
-```text
-INSERT
-   ↓
-Check Free Space
-   ↓
-Record Fits?
-   ↓
-Store Record + Slot Entry
-```
 
 Free-space management therefore determines whether a page can accommodate a record operation.
 
@@ -1629,23 +1538,6 @@ Free-space management therefore determines whether a page can accommodate a reco
 
 Record Insert stores a new logical record inside a page. A future SQL INSERT request must be parsed and converted into a record before physical storage.
 
-Insert Flow
-
-```text
-INSERT Request
-   ↓
-Logical Record
-   ↓
-Serialize to Bytes
-   ↓
-Find a Suitable Page
-   ↓
-Store Record Bytes
-   ↓
-Create Slot Entry
-   ↓
-Update Page Metadata
-```
 
 The engine checks whether the page has enough free space for the serialized record, slot entry, and applicable overhead. For example, a 15-byte record with an 8-byte slot entry needs at least 23 bytes of usable space. If the record begins at offset 100 and occupies 11 bytes, its slot entry records offset 100 and length 11.
 
@@ -1658,23 +1550,6 @@ The current record encoding is a simple learning format and is not yet a robust 
 
 Record Read retrieves an existing record using its physical location and reconstructs the logical values.
 
-Read Flow
-
-```text
-Page ID + Slot ID
-       ↓
-
-### Slot Directory
-
-       ↓
-Offset + Length
-       ↓
-Read Record Bytes
-       ↓
-Deserialize
-       ↓
-Return Logical Record
-```
 
 For example, if a slot contains offset 100 and length 15, the engine reads 15 bytes starting at byte 100. In a byte array, the same range is selected from offset through offset + length, excluding the ending index.
 
@@ -1685,21 +1560,6 @@ Deserialization reverses the record serialization process. INSERT converts a log
 
 Record Update modifies an existing stored record. A request such as changing a student's age requires the engine to locate the row, read it, modify its values, serialize the updated record, and store the result.
 
-Update Flow
-
-```text
-Find Record
-   ↓
-Read and Modify Values
-   ↓
-Serialize Updated Record
-   ↓
-Check Available Space
-   ↓
-Write Updated Record
-   ↓
-Update Slot and Metadata
-```
 
 Updates are more complicated than reads because the serialized size may change. If the new record fits in the existing allocation, it may be updated in place. If it is larger and cannot fit, the engine must find suitable space, store the new bytes, and update the slot entry to the new offset and length. The slot ID can continue identifying the same slot while its location information changes.
 
@@ -1710,19 +1570,6 @@ An UPDATE therefore does not guarantee that the same physical bytes are overwrit
 
 Record Delete makes an existing record inactive and allows its storage to become reusable. The engine locates the record through its page and slot, marks it deleted, updates the slot state and page metadata, and maintains free-space information.
 
-Delete Flow
-
-```text
-Locate Record
-   ↓
-Find Slot and Record Location
-   ↓
-Mark Record Deleted
-   ↓
-Mark Space Reusable
-   ↓
-Update Slot and Page Metadata
-```
 
 Slot Behavior
 
@@ -1739,37 +1586,6 @@ Free-space accounting is not always as simple as adding the deleted record's len
 
 The final Chapter 3 implementation was tested using a complete record lifecycle.
 
-Test Flow
-
-```text
-Create Page
-    ↓
-Insert Record A
-    ↓
-Insert Record B
-    ↓
-Insert Record C
-    ↓
-Read A
-    ↓
-Read B
-    ↓
-Read C
-    ↓
-Update B
-    ↓
-Read B Again
-    ↓
-Delete A
-    ↓
-Verify A Deleted
-    ↓
-Insert New Record
-    ↓
-Test Slot / Space Handling
-    ↓
-Validate Page
-```
 
 Tested Operations
 
@@ -1878,19 +1694,39 @@ Status: ✅ Complete
 
 # Chapter 3 status remains complete at the learning-roadmap level.
 
-MYRDB — CURRENT DEVELOPMENT STATE
+# MyRDB — Current Development State
 
+## Learning Chapter Status
 
-# Chapter 1 — Foundation & Configuration: Complete.
+| Chapter | Area | Current status |
+|---|---|---|
+| Chapter 1 | Project Foundation & Configuration | Complete |
+| Chapter 2 | Storage & Page Management | Complete |
+| Chapter 3 | Record & Slot Management | Complete |
+| Chapter 4 | Storage Engine & Database Management | Complete |
+| Chapter 5 | SQL Engine & Indexing | In progress; overview/theory covered through 5.5 |
+| Chapter 6 | Transactions, Concurrency & Recovery | Not started |
+| Chapter 7 | Advanced RDBMS Features & Final Integration | Not started |
 
+## Chapter 4 — Verified Implementation Summary
 
-# Chapter 2 — Storage & Page Management: Complete; page creation, binary read/write, header handling, and validation were tested.
+The Chapter 4 implementation includes persistent page loading and slot reconstruction, Page Manager coordination, automatic page allocation, multi-page INSERT/READ/UPDATE/DELETE, record relocation when an updated record no longer fits, free-space tracking, record compaction, empty-page reuse, and validation after reload.
 
+Testing recorded for Chapter 4:
+- Storage engine tests: 8 passed.
+- Free-space management tests: 7 passed.
+- Page reuse tests: 7 passed.
+- Record compaction tests: 6 passed.
+- Page Manager self-test and stress testing also completed.
 
-# Chapter 3 — Record & Slot Management: Initial page-level CRUD implementation tested successfully. Persistent slot reconstruction, fragmentation handling, and exact free-space accounting still need improvement.
+Implementation boundaries:
+- The free-space map and reusable-page set are reconstructed in memory from database pages after reload; they are not separate persisted indexes.
+- Free-space selection scans tracked pages; it is not an indexed free-space search structure.
+- WAL-based crash atomicity, transactions, and concurrency controls belong to later chapters and are not implied by page persistence alone.
 
+## Chapter 5 — Current Learning Position
 
-# Chapter 4 — Storage Engine & Database Management: Theory covered through 4.3. Multi-page management, the Page Manager, and persistent allocation are planned and not yet implemented.
+Topics 5.1–5.4 have been covered conceptually. Topic 5.2 is included below to fill the missing section in the earlier notes. Topic 5.5 is included as an overview; detailed teaching and implementation will follow separately.
 
 
 # Chapter 4 — Storage Engine & Database Management
@@ -1929,19 +1765,6 @@ Why MyRDB Needs It
 
 # Chapter 2 established page creation, reading, writing, and validation. Chapter 3 added record insertion, reading, updating, and deletion within a page. When records span many pages, a higher-level component must choose pages, coordinate operations, and work with database files.
 
-Planned Conceptual Flow
-
-```text
-Database Operation
-      ↓
-Storage Engine
-      ↓
-Page Management
-      ↓
-Page and Record Operations
-      ↓
-Database File on Disk
-```
 
 Responsibilities
 
@@ -1982,21 +1805,6 @@ For every new record, MyRDB needs to determine which pages belong to the databas
 
 If pages are checked in order, Page 1 is selected because it is the first page with sufficient space. If no existing page fits, the system must find or allocate another page.
 
-Planned Flow
-
-```text
-Insert Record
-      ↓
-Check Existing Pages
-      ↓
-Enough Space?
-  ┌───┴───┐
- Yes      No
-  ↓        ↓
-Use Page  Allocate New Page
-      ↓
-Store Record and Update Metadata
-```
 
 Page Location
 
@@ -2020,24 +1828,6 @@ Page Manager Responsibilities
 
 These responsibilities describe the planned design; the complete Page Manager is not implemented yet.
 
-Allocation Flow
-
-```text
-Insert Request
-      ↓
-Check Existing Pages
-      ↓
-Suitable Page Found?
-   ┌──┴──┐
-  Yes    No
-   ↓      ↓
-Use Page  Allocate New Page
-             ↓
-        Initialize Page
-             ↓
-        Store Record
-        Update Metadata
-```
 
 New Page Initialization — Planned Steps
 
@@ -2136,17 +1926,7 @@ Key difference: The database file stores pages; persistent storage preserves sav
 - Map table names to their storage files.
 - Handle nonexistent databases or tables.
 
- Query flow:
-
-```
-SELECT * FROM students;
-        ↓
-Identify Database & Table
-        ↓
-Locate .db File
-        ↓
-Read Pages → Return Records
-```
+ SELECT flow: Database/Table identification → Locate storage file → Read pages → Return records.
 
 Key point: Database and table management connects logical SQL names to physical storage. Full implementation is still pending.
 --------------
@@ -2156,7 +1936,6 @@ Finding a page with free space means identifying an existing database page that 
 
 MyRDB checks the available free space of existing pages and compares it with the required space. If a suitable page is found, the record is inserted there. If no page has sufficient space, a new page may need to be allocated.
 
-Flow: Insert Request → Check Free Space → Select Suitable Page → Insert Record.
 
 MyRDB status: Automatic free-space searching across multiple pages still needs implementation and testing.
 ---------------------
@@ -2325,7 +2104,7 @@ Important: file.flush() and os.fsync() help ensure data reaches storage, but cra
 -----------------
 
 
-# Chapter 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
+## 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
 
 The SQL Engine is responsible for processing SQL queries and coordinating their execution inside a DBMS.
 
@@ -2402,74 +2181,87 @@ Coordinates query execution	Handles storage operations
 # CHAPTER 5-SQL ENGINE AND indexing
 
 
-# Chapter 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
+## 5.2 – Database Catalog, Metadata & Table Management
 
-The SQL Engine is responsible for processing SQL queries and coordinating their execution inside a DBMS.
+### 1. Database Catalog
 
-For example:
-SELECT name
-FROM students
-WHERE id = 10;
+A **database catalog** (also called a data dictionary) is the system's organized collection of metadata. Metadata means information that describes database objects rather than the user records stored in them.
 
-When this query is submitted, the DBMS doesn't directly search the database. It passes through multiple processing stages.
-1. Main Components of SQL Engine
-SQL Query
+A catalog can describe:
+- Database and table names.
+- Column names, positions and data types.
+- Primary-key and foreign-key definitions.
+- Constraints and indexes.
+- Other properties required to interpret and manage database objects.
 
-Parser
+### 2. Metadata
 
-Semantic Analyzer
+Metadata is data about the structure and properties of other data.
 
-Query Optimizer
+Example: for a `students` table, the student rows are user data, while the table name, column names, data types and constraints are metadata.
 
-Query Executor
+| User data | Metadata |
+|---|---|
+| `101, "Aman", 20` | Table name: `students` |
+| `102, "Ravi", 21` | Columns: `id`, `name`, `age` |
+| Actual row values | Types: `INT`, `VARCHAR`, `INT` |
 
-Storage Engine
+### 3. Why a Catalog Is Needed
 
-Result
+When a query refers to a table or column, the SQL engine needs to check whether that object exists and understand its definition.
 
-Component	Responsibility
-Parser	Checks SQL syntax and creates a structured representation.
-Semantic Analyzer	Validates tables, columns and data types.
-Query Optimizer	Selects an efficient execution strategy.
-Query Executor	Executes the selected operations.
-Storage Engine	Reads and manages database records and pages.
+For example, before processing `SELECT age FROM students`, the engine needs to know:
+- Does the `students` table exist?
+- Does the `age` column exist?
+- What is the column's data type?
+- Are there constraints or indexes relevant to the operation?
 
-2. Internal Working
-Consider:
-SELECT name FROM students WHERE id = 10;
+### 4. Table Management
 
-The processing happens as follows:
-1. Parser: Identifies SELECT, FROM, WHERE and their associated values.
-2. Semantic Analyzer: Checks whether students and name exist.
-3. Optimizer: Decides whether to use an index or scan the table.
-4. Executor: Performs the required operations.
-5. Storage Engine: Retrieves the matching record.
-6. Result: Returns the name to the user.
-3. Connection with MySQL
-MySQL separates SQL query processing from storage-engine responsibilities.
-- MySQL SQL layer handles parsing, validation, optimization and query execution coordination.
-- InnoDB handles storage, indexes, pages, transactions and recovery.
-This separation allows MySQL to work with different storage engines.
-4. Connection with MyRDB
-We already developed the storage foundation in Chapters 1–4.
+Table management handles the logical definitions and lifecycle of tables.
 
-Our planned architecture:
-CLI / Workbench
+Common operations include:
+- `CREATE TABLE` — define a new table and its columns.
+- `DROP TABLE` — remove a table definition and its associated data, subject to implementation rules.
+- `ALTER TABLE` — change a table definition.
+- `DESCRIBE` — display a table's structure.
 
-SQL Engine
+These are SQL-level operations. Their complete implementation in MyRDB is a later development task; this section explains the metadata responsibilities they require.
 
-Parser → Validator → Optimizer → Executor
+### 5. Example Table Definition
 
-Storage Engine
+```sql
+CREATE TABLE students (
+    id INT PRIMARY KEY,
+    name VARCHAR(50),
+    age INT
+);
+```
 
-PageManager → Page → Records
+A catalog entry for this table would need to describe the table name and each column's name, type, order and constraints. The actual student rows are stored separately in the table's data pages.
 
-Binary Database Files
+### 6. Catalog and Storage Are Different
 
-We will gradually implement the SQL components and connect them to the existing storage engine. No existing storage code needs to be rewritten unnecessarily.
+| Catalog / Metadata | Table Data |
+|---|---|
+| Describes the table structure | Contains actual rows |
+| Stores column names and types | Stores values such as `101`, `Aman`, `20` |
+| Used for validation and interpretation | Used to answer data queries |
+| Logical description | Stored record contents |
+
+### 7. Query Processing Connection
 
 
-# Chapter 5.3 – Schema, Data Types & Record Representation
+### 8. MyRDB Connection
+
+The planned MyRDB catalog must connect logical table names and schemas to the physical storage used by the engine.
+
+
+The catalog and full table-management layer are not claimed as implemented merely because Chapter 4 can store pages and records. They must be designed and integrated with the SQL engine.
+
+**Key takeaway:** The catalog tells MyRDB what a table is; the storage engine manages where its records are stored.
+
+## 5.3 – Schema, Data Types & Record Representation
 
 1. Schema
 Definition: A schema defines the structure of a database, including its tables, columns, data types and constraints.
@@ -2533,13 +2325,7 @@ The name field requires different storage for each record.
 
 Why useful? It avoids reserving unnecessary space for short values, but requires additional length or offset information.
 7. MyRDB Connection
-Our intended storage flow:
-Schema
-   ↓
-Data Type Validation
-   ↓
-Record Representation
-   ↓
+Our intended storage sequence: Schema → Data type validation → Record representation → Serialization.
 
 ### Serialization
 
@@ -2658,3 +2444,89 @@ When a slot is reused, its generation changes. An old locator can then be recogn
 The current storage engine uses page and slot locations. Stable logical Record IDs or generation-based locators have **not yet been implemented**. We will inspect the actual storage code before choosing and implementing the final design.
 
 **Key takeaway:** A physical locator tells the engine where a record is now; a logical identifier tells the engine which record it is, even if its location changes.
+
+## 5.5 – SQL Parsing, Tokens, Syntax Trees & AST
+
+### 1. SQL Parsing
+
+SQL parsing analyses a SQL statement and determines its grammatical structure. The parser receives tokens from the lexer and checks how those tokens fit the SQL grammar.
+
+Example:
+
+```sql
+SELECT name FROM students WHERE age > 18;
+```
+
+The parser identifies the SELECT operation, selected column, source table and filtering expression.
+
+### 2. Tokens and Tokenization
+
+A **token** is a meaningful unit recognized in an SQL statement. **Tokenization** is the process of splitting SQL text into tokens.
+
+For the query:
+
+```sql
+SELECT age FROM students WHERE age > 18;
+```
+
+Typical tokens include:
+
+| Text | Token category |
+|---|---|
+| `SELECT`, `FROM`, `WHERE` | Keyword |
+| `age`, `students` | Identifier |
+| `>` | Operator |
+| `18` | Numeric literal |
+| `;` | Statement terminator |
+
+### 3. Lexer and Parser
+
+The **lexer** (lexical analyser) converts raw SQL text into tokens. The **parser** consumes those tokens and checks their grammatical arrangement.
+
+| Lexer | Parser |
+|---|---|
+| Reads characters from SQL text | Reads the token sequence |
+| Produces tokens | Produces a structured query representation |
+| Recognizes keywords, names, literals and operators | Checks grammar and clause structure |
+
+### 4. Syntax Tree
+
+A syntax tree represents the grammatical structure of a statement as a tree. Nodes represent constructs and their relationships.
+
+### 5. Abstract Syntax Tree (AST)
+
+An **Abstract Syntax Tree (AST)** is a structured representation of the meaningful operations and expressions in a query. It generally omits surface-level details that are not needed by later processing stages.
+
+For example, a WHERE expression such as `age > 18` can be represented as a comparison node with `age` and `18` as its children.
+
+### 6. Syntax Tree and AST
+
+| Syntax Tree | AST |
+|---|---|
+| Represents grammatical structure | Represents essential logical structure |
+| May preserve more grammar details | Omits unnecessary syntax details |
+| Closely follows the grammar | Designed for later processing |
+
+The exact distinction depends on the parser design; some systems use the terms loosely.
+
+
+### 8. Example AST Shape
+
+For:
+
+```sql
+SELECT name FROM students WHERE age > 18;
+```
+
+A simplified conceptual AST is:
+
+
+### 9. MyRDB Connection
+
+The intended SQL-processing pipeline is:
+
+
+The project already has an `engine/parser.py` file, but its exact current responsibilities must be checked against the source code before deciding whether to extend it, split out a lexer, or introduce AST node classes. This overview does not claim that a complete lexer or AST implementation already exists.
+
+**Expected outcome:** Understand how raw SQL becomes tokens, how tokens are parsed, and how an AST gives later SQL-engine stages a structured representation to process.
+
