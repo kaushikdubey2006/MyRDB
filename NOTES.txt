@@ -2185,3 +2185,234 @@ MyRDB uses 4096-byte pages. When Page 0 is successfully persisted in students.db
 
 Important: file.flush() and os.fsync() help ensure data reaches storage, but crash-safe database recovery also requires mechanisms such as WAL.
 -----------------
+
+Chapter 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
+The SQL Engine is responsible for processing SQL queries and coordinating their execution inside a DBMS.
+
+For example:
+SELECT name
+FROM students
+WHERE id = 10;
+
+
+When this query is submitted, the DBMS doesn't directly search the database. It passes through multiple processing stages.
+1. Main Components of SQL Engine
+SQL Query
+
+Parser
+
+Semantic Analyzer
+
+Query Optimizer
+
+Query Executor
+
+Storage Engine
+
+Result
+
+
+Component	Responsibility
+Parser	Checks SQL syntax and creates a structured representation.
+Semantic Analyzer	Validates tables, columns and data types.
+Query Optimizer	Selects an efficient execution strategy.
+Query Executor	Executes the selected operations.
+Storage Engine	Reads and manages database records and pages.
+
+2. Internal Working
+Consider:
+SELECT name FROM students WHERE id = 10;
+
+
+The processing happens as follows:
+1. Parser: Identifies SELECT, FROM, WHERE and their associated values.
+2. Semantic Analyzer: Checks whether students and name exist.
+3. Optimizer: Decides whether to use an index or scan the table.
+4. Executor: Performs the required operations.
+5. Storage Engine: Retrieves the matching record.
+6. Result: Returns the name to the user.
+3. Connection with MySQL
+MySQL separates SQL query processing from storage-engine responsibilities.
+- MySQL SQL layer handles parsing, validation, optimization and query execution coordination.
+- InnoDB handles storage, indexes, pages, transactions and recovery.
+This separation allows MySQL to work with different storage engines.
+4. Connection with MyRDB
+We already developed the storage foundation in Chapters 1–4.
+
+Our planned architecture:
+CLI / Workbench
+
+SQL Engine
+
+Parser → Validator → Optimizer → Executor
+
+Storage Engine
+
+PageManager → Page → Records
+
+Binary Database Files
+
+We will gradually implement the SQL components and connect them to the existing storage engine. No existing storage code needs to be rewritten unnecessarily.
+5. Important Differences
+SQL Engine	Storage Engine
+Processes SQL queries	Manages stored data
+Understands SQL	Understands pages and records
+Creates execution plans	Performs physical data access
+Coordinates query execution	Handles storage operations
+-----
+
+CHAPTER 5-SQL ENGINE AND indexing
+Chapter 5.1 – DBMS Query Processing Architecture (SQL Engine Architecture)
+The SQL Engine is responsible for processing SQL queries and coordinating their execution inside a DBMS.
+
+For example:
+SELECT name
+FROM students
+WHERE id = 10;
+
+
+When this query is submitted, the DBMS doesn't directly search the database. It passes through multiple processing stages.
+1. Main Components of SQL Engine
+SQL Query
+
+Parser
+
+Semantic Analyzer
+
+Query Optimizer
+
+Query Executor
+
+Storage Engine
+
+Result
+
+
+Component	Responsibility
+Parser	Checks SQL syntax and creates a structured representation.
+Semantic Analyzer	Validates tables, columns and data types.
+Query Optimizer	Selects an efficient execution strategy.
+Query Executor	Executes the selected operations.
+Storage Engine	Reads and manages database records and pages.
+
+2. Internal Working
+Consider:
+SELECT name FROM students WHERE id = 10;
+
+
+The processing happens as follows:
+1. Parser: Identifies SELECT, FROM, WHERE and their associated values.
+2. Semantic Analyzer: Checks whether students and name exist.
+3. Optimizer: Decides whether to use an index or scan the table.
+4. Executor: Performs the required operations.
+5. Storage Engine: Retrieves the matching record.
+6. Result: Returns the name to the user.
+3. Connection with MySQL
+MySQL separates SQL query processing from storage-engine responsibilities.
+- MySQL SQL layer handles parsing, validation, optimization and query execution coordination.
+- InnoDB handles storage, indexes, pages, transactions and recovery.
+This separation allows MySQL to work with different storage engines.
+4. Connection with MyRDB
+We already developed the storage foundation in Chapters 1–4.
+
+Our planned architecture:
+CLI / Workbench
+
+SQL Engine
+
+Parser → Validator → Optimizer → Executor
+
+Storage Engine
+
+PageManager → Page → Records
+
+Binary Database Files
+
+We will gradually implement the SQL components and connect them to the existing storage engine. No existing storage code needs to be rewritten unnecessarily.
+----
+Chapter 5.3 – Schema, Data Types & Record Representation
+1. Schema
+Definition: A schema defines the structure of a database, including its tables, columns, data types and constraints.
+
+Example:
+CREATE TABLE students (
+    id INT,
+    name VARCHAR(50),
+    age INT
+);
+
+
+Here, students is the table, and id, name, and age define its schema.
+2. Data Types
+Definition: A data type specifies what kind of value a column can store.
+
+Example:
+id INT = 101
+name VARCHAR(50) = "Kaushik"
+marks FLOAT = 85.5
+
+
+- INT stores integers.
+- VARCHAR stores variable-length text.
+- FLOAT stores decimal values.
+3. Record Representation
+Definition: Record representation describes how a database row is organized internally for storage.
+
+Example:
+Student Record:
+id   = 101
+name = "Kaushik"
+age  = 21
+
+
+This is a logical record. MyRDB must convert it into bytes before storing it in a database page.
+4. Serialization and Deserialization
+Serialization: Converting a structured record into bytes.
+
+Deserialization: Converting those bytes back into the original record.
+Python Record → Serialization → Bytes
+Bytes → Deserialization → Python Record
+
+
+5. Fixed-Length Records
+Definition: A fixed-length record occupies a predetermined amount of storage.
+
+Example:
+Field	Size
+ID	4 bytes
+Age	4 bytes
+Code	10 bytes
+Total	18 bytes
+
+Every record occupies 18 bytes in this simplified example.
+6. Variable-Length Records
+Definition: A variable-length record occupies storage according to the actual size of its values.
+
+Example:
+101, "Ram"
+102, "Kaushik Dubey"
+103, "A"
+
+
+The name field requires different storage for each record.
+
+Why useful? It avoids reserving unnecessary space for short values, but requires additional length or offset information.
+7. MyRDB Connection
+Our intended storage flow:
+Schema
+   ↓
+Data Type Validation
+   ↓
+Record Representation
+   ↓
+Serialization
+   ↓
+Bytes
+   ↓
+4 KB Page
+   ↓
+Binary Database File
+
+
+Remember: Chapter 4 implemented page and record storage. Chapter 5 will connect that storage layer with SQL schemas and data types.
+------
