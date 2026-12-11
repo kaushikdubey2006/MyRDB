@@ -2530,3 +2530,43 @@ The project already has an `engine/parser.py` file, but its exact current respon
 
 **Expected outcome:** Understand how raw SQL becomes tokens, how tokens are parsed, and how an AST gives later SQL-engine stages a structured representation to process.
 
+## 5.6 – Query Execution & Execution Plans (Overview)
+### 1. Query Execution
+- Meaning and purpose of query execution.
+- How SQL queries are actually performed.
+- Retrieving, inserting, updating and deleting records.
+### 2. Execution Plans
+- Meaning of an execution plan.
+- How a database decides the steps required to execute a query.
+- Role of execution plans in query processing.
+### 3. Need for Execution Plans
+- Why databases need execution plans.
+- Difference between efficient and inefficient query execution.
+- How execution plans help improve performance.
+### 4. Query Execution Strategies
+- Full Table Scan.
+- Index Scan.
+- Difference between scanning a table and using an index.
+### 5. Query Executor
+- Meaning and responsibilities.
+- How it executes database operations.
+- Interaction with the Storage Engine.
+### 6. Logical Plan and Physical Plan
+- Meaning of Logical Plan.
+- Meaning of Physical Plan.
+- Differences between logical and physical plans.
+- Example of both plans for an SQL query.
+### 7. Query Execution in MyRDB
+- Planned Query Executor architecture.
+- Interaction with Page Manager and Storage Engine.
+- Execution of SELECT, INSERT, UPDATE and DELETE.
+- Current implementation status and future development.
+### 8. Important Terms
+- Query Execution
+- Execution Plan
+- Query Executor
+- Table Scan
+- Index Scan
+- Logical Plan
+- Physical Plan
+Main objective: Understand how MyRDB will convert a validated SQL query into actual database operations and retrieve or modify records efficiently.
