@@ -2570,3 +2570,48 @@ The project already has an `engine/parser.py` file, but its exact current respon
 - Logical Plan
 - Physical Plan
 Main objective: Understand how MyRDB will convert a validated SQL query into actual database operations and retrieve or modify records efficiently.
+
+## 5.7 – Query Evaluation, Filtering & WHERE Processing
+### 1. Query Evaluation
+- Meaning and purpose of query evaluation.
+- How a database evaluates SQL queries.
+- Identifying records that satisfy query conditions.
+### 2. Filtering
+- Meaning of filtering.
+- How records are selected based on conditions.
+- Difference between matching and non-matching records.
+### 3. WHERE Clause
+- Meaning and purpose of the WHERE clause.
+- Use of WHERE in SELECT, UPDATE and DELETE.
+- What happens when WHERE is omitted.
+### 4. WHERE Operators
+- Comparison operators (=, !=, >, <, >=, <=).
+- Logical operators (AND, OR, NOT).
+- Understanding conditions using examples.
+### 5. Multiple Conditions
+- Combining multiple conditions.
+- AND and OR operations.
+- Use of parentheses.
+- Order of condition evaluation.
+### 6. WHERE Processing
+- Reading records.
+- Accessing column values.
+- Evaluating conditions.
+- Including or skipping records based on results.
+### 7. NULL Values
+- Meaning of NULL.
+- IS NULL and IS NOT NULL.
+- SQL three-valued logic: TRUE, FALSE and UNKNOWN.
+- How NULL affects WHERE conditions.
+### 8. WHERE Processing in MyRDB
+- Role of the Query Executor.
+- Condition evaluation and record filtering.
+- Interaction with the Storage Engine.
+- Planned implementation in MyRDB.
+### 9. Important Points
+- WHERE clause and filtering.
+- Comparison and logical operators.
+- Multiple-condition evaluation.
+- NULL handling.
+- Index usage during filtering.
+Main objective: Understand how MyRDB will evaluate WHERE conditions and select only the records that satisfy the requested criteria.
