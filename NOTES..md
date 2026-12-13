@@ -2615,3 +2615,86 @@ Main objective: Understand how MyRDB will convert a validated SQL query into act
 - NULL handling.
 - Index usage during filtering.
 Main objective: Understand how MyRDB will evaluate WHERE conditions and select only the records that satisfy the requested criteria.
+
+# ** 5.8 – Indexing Internals & B+ Tree  **
+
+### **1. Indexing**
+
+- Indexing is a technique used to improve data retrieval speed.
+- It stores searchable key values with references to actual records.
+- Reduces unnecessary full table scans.
+- Requires additional storage and maintenance.
+
+### **2. Database Index**
+
+- An index contains indexed column values and record locations.
+- Example: `ID → (page_id, slot_id)`.
+- Helps locate records without scanning the entire table.
+
+### **3. Types of Indexes**
+
+- **Primary Index:** Based on a primary key.
+- **Secondary Index:** Based on a non-primary-key column.
+- **Clustered Index:** Associated with the physical organization of records.
+- **Non-Clustered Index:** Stored separately with references to records.
+
+### **4. B+ Tree**
+
+- A balanced tree data structure used for database indexing.
+- Stores keys in sorted order.
+- Supports efficient searching, insertion, deletion and range queries.
+- All leaf nodes remain at the same level.
+- Leaf nodes are linked.
+
+### **5. B+ Tree Structure**
+
+- **Root Node:** Starting point of searching.
+- **Internal Nodes:** Store keys and child pointers.
+- **Leaf Nodes:** Store indexed keys and record references.
+
+### **6. B+ Tree Operations**
+
+- **Searching:** Traverses root to leaf node.
+- **Insertion:** Adds keys in sorted order; splits overflowing nodes.
+- **Deletion:** Removes keys; may require redistribution or merging.
+- **Range Scanning:** Uses linked leaf nodes to retrieve sequential keys.
+
+### **7. Alternative Indexing Structures**
+
+- **Hash Index:** Efficient for equality searches, not range queries.
+- **LSM Tree:** Suitable for write-heavy workloads.
+- **AVL / Red-Black Tree:** Self-balancing binary search trees.
+- **Trie / Radix Tree:** Useful for prefix-based searching.
+
+### **8. Why B+ Tree in MyRDB?**
+
+- Suitable for page-based disk storage.
+- Reduces tree height and disk-page accesses.
+- Supports equality and range searches.
+- Maintains sorted keys.
+- Widely used in real database systems.
+
+### **9. Indexing in Real DBMSs**
+
+| Database     | Indexing structure     |
+| ------------ | ---------------------- |
+| MySQL InnoDB | B+ Tree                |
+| PostgreSQL   | B-Tree                 |
+| SQLite       | B-Tree                 |
+| SQL Server   | B+ Tree                |
+| Cassandra    | LSM-based architecture |
+
+### **10. B+ Tree in MyRDB**
+
+- Planned implementation: `engine/btree.py`.
+- Primary keys will act as indexed keys.
+- Index entries map keys to `(page_id, slot_id)`.
+- Page Manager will locate the actual records.
+- Linked leaves will support range scans.
+- Complete B+ Tree integration is still pending.
+
+**Architecture to remember:**
+
+`Primary Key → B+ Tree → (page_id, slot_id) → Page Manager → Record`
+
+**Final takeaway:** B+ Tree is a general-purpose indexing structure that fits MyRDB's page-based storage architecture and supports efficient searching as well as range queries.
