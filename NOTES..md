@@ -2698,3 +2698,106 @@ Main objective: Understand how MyRDB will evaluate WHERE conditions and select o
 `Primary Key → B+ Tree → (page_id, slot_id) → Page Manager → Record`
 
 **Final takeaway:** B+ Tree is a general-purpose indexing structure that fits MyRDB's page-based storage architecture and supports efficient searching as well as range queries.
+
+
+## 5.9 – UPDATE Internals, Record Relocation & Index Maintenance 
+### 1. UPDATE Internals
+Meaning and purpose of UPDATE.
+
+Internal steps involved in modifying records.
+
+How a database identifies and accesses an existing record.
+
+### 2. Record Location
+Physical record locator (page_id, slot_id).
+
+How Page Manager locates records.
+
+Difference between physical location and permanent record identity.
+
+### 3. In-Place UPDATE
+Meaning of In-Place UPDATE.
+
+Modifying records at their existing storage location.
+
+Conditions required for in-place modification.
+
+### 4. Record Relocation
+Meaning of Record Relocation.
+
+Why updated records may need to move to another page.
+
+Steps involved in relocating a record.
+
+Insertion of the updated record and deletion of the old record.
+
+### 5. Page Fragmentation
+Meaning of page fragmentation.
+
+Causes of fragmented free space.
+
+Difference between total free space and contiguous free space.
+
+### 6. Page Compaction
+Meaning and purpose of page compaction.
+
+Reorganizing active records.
+
+Reclaiming contiguous free space.
+
+Role of Page.compact() in MyRDB.
+
+### 7. Index Maintenance During UPDATE
+Meaning and importance of index maintenance.
+
+Updating index references after record relocation.
+
+Handling changes to indexed and non-indexed columns.
+
+### 8. Primary Key UPDATE
+Changing an existing primary key.
+
+Removing the old index entry.
+
+Inserting the new index entry.
+
+Primary-key uniqueness and constraint checking.
+
+### 9. UPDATE in Real DBMSs
+UPDATE handling in MySQL InnoDB.
+
+PostgreSQL row versions and MVCC.
+
+SQLite B-Tree-based storage.
+
+Differences in internal UPDATE mechanisms.
+
+### 10. UPDATE in MyRDB
+Existing multi-page UPDATE functionality.
+
+Record relocation and free-space management.
+
+Page compaction and empty-page reuse.
+
+Planned B+ Tree index maintenance.
+
+Current limitations and connection with Chapter 6.
+
+### 11. Important Terms
+UPDATE
+
+In-Place UPDATE
+
+Record Relocation
+
+Page Fragmentation
+
+Page Compaction
+
+Index Maintenance
+
+Primary Key Update
+
+Record Locator
+
+`Main objective: Understand how databases modify records, handle record growth, relocate records between pages and maintain index consistency during UPDATE operations.`
