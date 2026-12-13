@@ -2784,20 +2784,20 @@ Planned B+ Tree index maintenance.
 Current limitations and connection with Chapter 6.
 
 ### 11. Important Terms
-UPDATE
+     UPDATE
 
-In-Place UPDATE
+     In-Place UPDATE
 
-Record Relocation
+     Record Relocation
 
-Page Fragmentation
+     Page Fragmentation
 
-Page Compaction
+     Page Compaction
 
-Index Maintenance
+     Index Maintenance
 
-Primary Key Update
+     Primary Key Update
 
-Record Locator
+     Record Locator
 
 `Main objective: Understand how databases modify records, handle record growth, relocate records between pages and maintain index consistency during UPDATE operations.`
