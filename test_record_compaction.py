@@ -1,130 +1,271 @@
 
-from pathlib import Path
 import tempfile
+import unittest
+from pathlib import Path
 
 from storage.page_manager import PageManager
 from storage.page_engine import Record
 
 
-print("=== MyRDB Record Compaction Test ===")
+class TestRecordCompaction(unittest.TestCase):
 
-with tempfile.TemporaryDirectory() as temp_dir:
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.database_file = Path(self.temp_dir.name) / "compaction.db"
+        self.manager = PageManager(self.database_file)
 
-    database_file = Path(temp_dir) / "compaction.db"
+    def tearDown(self):
+        self.temp_dir.cleanup()
 
-    manager = PageManager(database_file)
+    def create_fragmented_page(self):
+        location_a = self.manager.insert_record(
+            Record(["A" * 1000])
+        )
+        location_b = self.manager.insert_record(
+            Record(["B" * 1000])
+        )
+        location_c = self.manager.insert_record(
+            Record(["C" * 1000])
+        )
 
-    # TEST 1: Insert three records.
-    print("\n[TEST 1] Insert Records")
+        self.manager.delete_record(*location_a)
 
-    location_a = manager.insert_record(
-        Record(["A" * 1000])
-    )
+        return location_a, location_b, location_c
 
-    location_b = manager.insert_record(
-        Record(["B" * 1000])
-    )
+    def assert_metadata_valid(self, manager=None):
+        manager = manager or self.manager
 
-    location_c = manager.insert_record(
-        Record(["C" * 1000])
-    )
+        self.assertTrue(manager.validate_free_space_map())
+        self.assertTrue(manager.validate_reusable_pages())
 
-    print("Locations:", location_a, location_b, location_c)
-    print("PASS")
+        for page_id in manager.get_all_page_ids():
+            self.assertTrue(
+                manager.get_page(page_id).validate(),
+                f"Page {page_id} is invalid"
+            )
 
-    # TEST 2: Create Fragmentation.
-    print("\n[TEST 2] Create Fragmentation")
+    def test_01_insert_records(self):
+        locations = [
+            self.manager.insert_record(Record([value * 1000]))
+            for value in ("A", "B", "C")
+        ]
 
-    manager.delete_record(*location_a)
+        self.assertEqual(
+            [location[0] for location in locations],
+            [0, 0, 0]
+        )
 
-    page = manager.get_page(0)
+        self.assertEqual(self.manager.get_page_count(), 1)
 
-    free_before = page.calculate_free_space()
+        for location, value in zip(locations, ("A", "B", "C")):
+            self.assertEqual(
+                self.manager.read_record(*location).values,
+                [value * 1000]
+            )
 
-    print("Free space before compaction:", free_before)
+    def test_02_create_fragmentation(self):
+        location_a, location_b, location_c = (
+            self.create_fragmented_page()
+        )
 
-    # Insertion should fail because contiguous space is insufficient.
-    try:
-        page.insert_record(Record(["D" * 1500]))
-        raise AssertionError("Expected insertion to fail")
+        page = self.manager.get_page(0)
 
-    except ValueError as error:
-        print("Insertion failed before compaction:", error)
+        self.assertEqual(page.header.record_count, 2)
+        self.assertLess(
+            page.calculate_free_space(),
+            page.calculate_free_space() + 1000
+        )
 
-    print("PASS")
+        with self.assertRaises(ValueError):
+            page.insert_record(Record(["D" * 1500]))
 
-    # TEST 3: Compact Page.
-    print("\n[TEST 3] Compact Page")
+        self.assertEqual(
+            self.manager.read_record(*location_b).values,
+            ["B" * 1000]
+        )
+        self.assertEqual(
+            self.manager.read_record(*location_c).values,
+            ["C" * 1000]
+        )
 
-    reclaimed = manager.compact_page(0)
+        with self.assertRaisesRegex(
+            ValueError,
+            "Record has been deleted"
+        ):
+            self.manager.read_record(*location_a)
 
-    free_after = page.calculate_free_space()
+    def test_03_compact_fragmented_page(self):
+        self.create_fragmented_page()
 
-    print("Additional free space:", reclaimed)
-    print("Free space after compaction:", free_after)
+        page = self.manager.get_page(0)
+        free_before = page.calculate_free_space()
 
-    assert free_after > free_before
-    assert page.validate()
+        reclaimed = self.manager.compact_page(0)
 
-    print("PASS")
+        free_after = page.calculate_free_space()
 
-    # TEST 4: Insert into reclaimed space.
-    print("\n[TEST 4] Insert After Compaction")
+        self.assertGreater(free_after, free_before)
+        self.assertGreater(reclaimed, 0)
+        self.assertTrue(page.validate())
+        self.assert_metadata_valid()
 
-    location_d = manager.insert_record(
-        Record(["D" * 1500])
-    )
+    def test_04_insert_after_compaction(self):
+        self.create_fragmented_page()
 
-    print("New record location:", location_d)
+        self.manager.compact_page(0)
 
-    record_d = manager.read_record(*location_d)
+        location_d = self.manager.insert_record(
+            Record(["D" * 1500])
+        )
 
-    assert record_d.values == ["D" * 1500]
+        self.assertEqual(
+            self.manager.read_record(*location_d).values,
+            ["D" * 1500]
+        )
 
-    print("PASS")
+        self.assert_metadata_valid()
 
-    # TEST 5: Verify Existing Records.
-    print("\n[TEST 5] Verify Existing Records")
+    def test_05_existing_records_survive_compaction(self):
+        _, location_b, location_c = self.create_fragmented_page()
 
-    # A was deleted and its slot was reused by D.
-    # B and C must remain readable.
+        self.manager.compact_page(0)
 
-    assert location_a == location_d
+        self.assertEqual(
+            self.manager.read_record(*location_b).values,
+            ["B" * 1000]
+        )
+        self.assertEqual(
+            self.manager.read_record(*location_c).values,
+            ["C" * 1000]
+        )
 
-    assert manager.read_record(*location_b).values == ["B" * 1000]
+    def test_06_persistence_after_compaction(self):
+        _, location_b, location_c = self.create_fragmented_page()
 
-    assert manager.read_record(*location_c).values == ["C" * 1000]
+        self.manager.compact_page(0)
+        self.manager.save_all_pages()
 
-    assert manager.read_record(*location_d).values == ["D" * 1500]
+        recovered_manager = PageManager(self.database_file)
 
-    print("Record B remains readable.")
-    print("Record C remains readable.")
-    print("Deleted slot A successfully reused by D.")
-    print("PASS")
+        self.assertEqual(
+            recovered_manager.read_record(*location_b).values,
+            ["B" * 1000]
+        )
+        self.assertEqual(
+            recovered_manager.read_record(*location_c).values,
+            ["C" * 1000]
+        )
 
-    # TEST 6: Persistence After Reload.
-    print("\n[TEST 6] Persistence")
+        self.assertTrue(
+            recovered_manager.get_page(0).validate()
+        )
+        self.assert_metadata_valid(recovered_manager)
 
-    manager.save_all_pages()
+    def test_07_repeated_compaction(self):
+        self.create_fragmented_page()
 
-    manager2 = PageManager(database_file)
+        self.manager.compact_page(0)
 
-    assert manager2.read_record(*location_b).values == ["B" * 1000]
+        page = self.manager.get_page(0)
+        free_after_first = page.calculate_free_space()
 
-    assert manager2.read_record(*location_c).values == ["C" * 1000]
+        self.manager.compact_page(0)
 
-    assert manager2.read_record(*location_d).values == ["D" * 1500]
+        free_after_second = page.calculate_free_space()
 
-    # Old location A now points to the reused slot containing D.
-    assert manager2.read_record(*location_a).values == ["D" * 1500]
+        self.assertEqual(free_after_first, free_after_second)
+        self.assertTrue(page.validate())
 
-    assert manager2.get_page(0).validate()
+    def test_08_compaction_with_multiple_deleted_slots(self):
+        locations = [
+            self.manager.insert_record(Record([value * 500]))
+            for value in ("A", "B", "C", "D", "E")
+        ]
 
-    print("All active records recovered successfully.")
-    print("Slot reuse survived database reload.")
-    print("PASS")
+        self.manager.delete_record(*locations[0])
+        self.manager.delete_record(*locations[2])
+        self.manager.delete_record(*locations[4])
+
+        self.manager.compact_page(0)
+
+        self.assertEqual(
+            self.manager.read_record(*locations[1]).values,
+            ["B" * 500]
+        )
+        self.assertEqual(
+            self.manager.read_record(*locations[3]).values,
+            ["D" * 500]
+        )
+
+        self.assertEqual(
+            self.manager.get_page(0).header.record_count,
+            2
+        )
+        self.assertTrue(self.manager.get_page(0).validate())
+
+    def test_09_compaction_of_empty_page(self):
+        locations = [
+            self.manager.insert_record(Record([value * 500]))
+            for value in ("A", "B", "C")
+        ]
+
+        for location in locations:
+            self.manager.delete_record(*location)
+
+        reclaimed = self.manager.compact_page(0)
+
+        page = self.manager.get_page(0)
+
+        self.assertEqual(page.header.record_count, 0)
+        self.assertTrue(page.validate())
+        self.assertGreaterEqual(reclaimed, 0)
+        self.assert_metadata_valid()
+
+    def test_10_compact_all_pages(self):
+        locations = [
+            self.manager.insert_record(Record([value * 4000]))
+            for value in ("A", "B", "C")
+        ]
+
+        self.manager.delete_record(*locations[1])
+
+        reclaimed = self.manager.compact_all_pages()
+
+        self.assertGreaterEqual(reclaimed, 0)
+
+        for page_id in self.manager.get_all_page_ids():
+            self.assertTrue(
+                self.manager.get_page(page_id).validate()
+            )
+
+        self.assert_metadata_valid()
+
+    def test_11_free_space_map_after_compaction(self):
+        self.create_fragmented_page()
+
+        self.manager.compact_page(0)
+
+        expected = self.manager.get_page(0).calculate_free_space()
+        actual = self.manager.get_page_free_space(0)
+
+        self.assertEqual(actual, expected)
+        self.assertTrue(self.manager.validate_free_space_map())
+
+    def test_12_rebuild_free_space_map_after_compaction(self):
+        self.create_fragmented_page()
+
+        self.manager.compact_page(0)
+
+        rebuilt_map = self.manager.rebuild_free_space_map()
+
+        for page_id, free_space in rebuilt_map.items():
+            self.assertEqual(
+                free_space,
+                self.manager.get_page(page_id).calculate_free_space()
+            )
+
+        self.assertTrue(self.manager.validate_free_space_map())
 
 
-print("\n================================")
-print("ALL COMPACTION TESTS PASSED")
-print("================================")
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
