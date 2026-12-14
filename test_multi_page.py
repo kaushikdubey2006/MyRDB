@@ -1,105 +1,175 @@
 
-from pathlib import Path
 import tempfile
+import unittest
+from pathlib import Path
 
 from storage.page_manager import PageManager
 from storage.page_engine import Record
 
 
-print("=== MyRDB Multi-Page Allocation Test ===")
+class TestMultiPageAllocation(unittest.TestCase):
 
-with tempfile.TemporaryDirectory() as temp_dir:
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.database_file = Path(self.temp_dir.name) / "multi_page.db"
+        self.manager = PageManager(self.database_file)
 
-    database_file = Path(temp_dir) / "multi_page.db"
+    def tearDown(self):
+        self.temp_dir.cleanup()
 
-    manager = PageManager(database_file)
+    def test_01_first_large_record_allocation(self):
+        location = self.manager.insert_record(
+            Record(["A" * 4000])
+        )
 
-    # =========================
-    # INSERT FIRST LARGE RECORD
-    # =========================
+        self.assertEqual(location, (0, 0))
+        self.assertEqual(self.manager.get_page_count(), 1)
+        self.assertEqual(self.manager.get_all_page_ids(), [0])
 
-    record1 = Record(["A" * 4000])
+    def test_02_second_record_allocation(self):
+        first_location = self.manager.insert_record(
+            Record(["A" * 4000])
+        )
 
-    location1 = manager.insert_record(record1)
+        second_location = self.manager.insert_record(
+            Record(["B" * 100])
+        )
 
-    print("\nFirst Record Location:")
-    print(location1)
+        self.assertEqual(first_location, (0, 0))
+        self.assertEqual(second_location, (1, 0))
+        self.assertEqual(self.manager.get_page_count(), 2)
 
-    print("Total Pages:")
-    print(manager.get_page_count())
+    def test_03_page_id_sequence(self):
+        self.manager.insert_record(Record(["A" * 4000]))
+        self.manager.insert_record(Record(["B" * 100]))
 
-    # =========================
-    # INSERT SECOND LARGE RECORD
-    # =========================
+        self.assertEqual(
+            self.manager.get_all_page_ids(),
+            [0, 1]
+        )
 
-    record2 = Record(["B" * 100])
+    def test_04_read_first_page_record(self):
+        location = self.manager.insert_record(
+            Record(["A" * 4000])
+        )
 
-    location2 = manager.insert_record(record2)
+        recovered = self.manager.read_record(*location)
 
-    print("\nSecond Record Location:")
-    print(location2)
+        self.assertEqual(recovered.values, ["A" * 4000])
 
-    print("Total Pages:")
-    print(manager.get_page_count())
+    def test_05_read_second_page_record(self):
+        self.manager.insert_record(Record(["A" * 4000]))
 
-    # =========================
-    # VERIFY PAGE ALLOCATION
-    # =========================
+        location = self.manager.insert_record(
+            Record(["B" * 100])
+        )
 
-    print("\nAllocated Page IDs:")
-    print(manager.get_all_page_ids())
+        recovered = self.manager.read_record(*location)
 
-    # =========================
-    # READ RECORDS
-    # =========================
+        self.assertEqual(recovered.values, ["B" * 100])
 
-    print("\nVerify First Record:")
+    def test_06_multiple_records_across_pages(self):
+        records = [
+            Record(["A" * 4000]),
+            Record(["B" * 100]),
+            Record(["C" * 200]),
+        ]
 
-    result1 = manager.read_record(
-        location1[0],
-        location1[1]
-    )
+        locations = [
+            self.manager.insert_record(record)
+            for record in records
+        ]
 
-    print(len(result1.values[0]))
-    print(result1.values[0][:10])
+        self.assertEqual(locations, [(0, 0), (1, 0), (1, 1)])
 
-    print("\nVerify Second Record:")
+        for location, expected in zip(locations, records):
+            actual = self.manager.read_record(*location)
+            self.assertEqual(actual.values, expected.values)
 
-    result2 = manager.read_record(
-        location2[0],
-        location2[1]
-    )
+    def test_07_persistence_after_reload(self):
+        record_a = Record(["A" * 4000])
+        record_b = Record(["B" * 100])
 
-    print(len(result2.values[0]))
-    print(result2.values[0][:10])
+        location_a = self.manager.insert_record(record_a)
+        location_b = self.manager.insert_record(record_b)
 
-    # =========================
-    # PERSISTENCE TEST
-    # =========================
+        self.manager.save_all_pages()
 
-    print("\n=== Multi-Page Persistence Test ===")
+        recovered_manager = PageManager(self.database_file)
 
-    manager2 = PageManager(database_file)
+        self.assertEqual(
+            recovered_manager.get_all_page_ids(),
+            [0, 1]
+        )
 
-    print("\nRecovered Page IDs:")
-    print(manager2.get_all_page_ids())
+        self.assertEqual(
+            recovered_manager.read_record(*location_a).values,
+            record_a.values
+        )
 
-    print("\nRecovered First Record:")
+        self.assertEqual(
+            recovered_manager.read_record(*location_b).values,
+            record_b.values
+        )
 
-    recovered1 = manager2.read_record(
-        location1[0],
-        location1[1]
-    )
+    def test_08_page_validation_after_reload(self):
+        self.manager.insert_record(Record(["A" * 4000]))
+        self.manager.insert_record(Record(["B" * 100]))
 
-    print(len(recovered1.values[0]))
+        self.manager.save_all_pages()
 
-    print("\nRecovered Second Record:")
+        recovered_manager = PageManager(self.database_file)
 
-    recovered2 = manager2.read_record(
-        location2[0],
-        location2[1]
-    )
+        for page_id in recovered_manager.get_all_page_ids():
+            self.assertTrue(
+                recovered_manager.get_page(page_id).validate(),
+                f"Page {page_id} is invalid"
+            )
 
-    print(len(recovered2.values[0]))
+    def test_09_page_count_matches_page_ids(self):
+        self.manager.insert_record(Record(["A" * 4000]))
+        self.manager.insert_record(Record(["B" * 100]))
 
-    print("\n=== Multi-Page Test Complete ===")
+        self.assertEqual(
+            self.manager.get_page_count(),
+            len(self.manager.get_all_page_ids())
+        )
+
+    def test_10_empty_database_initial_state(self):
+        self.assertEqual(self.manager.get_page_count(), 0)
+        self.assertEqual(self.manager.get_all_page_ids(), [])
+
+    def test_11_sequential_page_allocation(self):
+        locations = []
+
+        for index in range(3):
+            locations.append(
+                self.manager.insert_record(
+                    Record([str(index) * 4000])
+                )
+            )
+
+        self.assertEqual(
+            [location[0] for location in locations],
+            [0, 1, 2]
+        )
+
+        self.assertEqual(self.manager.get_page_count(), 3)
+
+    def test_12_page_metadata_consistency(self):
+        self.manager.insert_record(Record(["A" * 4000]))
+        self.manager.insert_record(Record(["B" * 100]))
+
+        for page_id in self.manager.get_all_page_ids():
+            page = self.manager.get_page(page_id)
+
+            self.assertTrue(page.validate())
+
+            self.assertEqual(
+                page.header.page_id,
+                page_id
+            )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
