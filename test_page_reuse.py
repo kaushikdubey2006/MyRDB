@@ -1,129 +1,267 @@
 
-from pathlib import Path
 import tempfile
+import unittest
+from pathlib import Path
 
 from storage.page_manager import PageManager
 from storage.page_engine import Record
 
 
-print("=== MyRDB Page Reuse Test ===")
+class TestPageReuse(unittest.TestCase):
 
-with tempfile.TemporaryDirectory() as temp_dir:
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.database_file = Path(self.temp_dir.name) / "page_reuse.db"
+        self.manager = PageManager(self.database_file)
 
-    database_file = Path(temp_dir) / "page_reuse.db"
+    def tearDown(self):
+        self.temp_dir.cleanup()
 
-    manager = PageManager(database_file)
+    def assert_metadata_valid(self, manager=None):
+        manager = manager or self.manager
 
-    # TEST 1: Insert records into one page.
-    print("\n[TEST 1] Fill First Page")
+        self.assertTrue(manager.validate_free_space_map())
+        self.assertTrue(manager.validate_reusable_pages())
 
-    locations = []
+        for page_id in manager.get_all_page_ids():
+            self.assertTrue(
+                manager.get_page(page_id).validate(),
+                f"Page {page_id} is invalid"
+            )
 
-    for name in ["A", "B", "C"]:
+    def test_01_fill_first_page(self):
+        locations = []
 
-        location = manager.insert_record(
-            Record([name * 1000])
+        for name in ("A", "B", "C"):
+            locations.append(
+                self.manager.insert_record(
+                    Record([name * 1000])
+                )
+            )
+
+        self.assertEqual(self.manager.get_page_count(), 1)
+        self.assertEqual(self.manager.get_all_page_ids(), [0])
+        self.assert_metadata_valid()
+
+    def test_02_delete_all_records(self):
+        locations = [
+            self.manager.insert_record(Record([name * 1000]))
+            for name in ("A", "B", "C")
+        ]
+
+        for location in locations:
+            self.manager.delete_record(*location)
+
+        self.assertEqual(
+            self.manager.get_page(0).header.record_count,
+            0
+        )
+        self.assertEqual(self.manager.get_reusable_pages(), [0])
+        self.assert_metadata_valid()
+
+    def test_03_reuse_empty_page(self):
+        locations = [
+            self.manager.insert_record(Record([name * 1000]))
+            for name in ("A", "B", "C")
+        ]
+
+        for location in locations:
+            self.manager.delete_record(*location)
+
+        new_record = Record(["D" * 3500])
+        new_location = self.manager.insert_record(new_record)
+
+        self.assertEqual(new_location, (0, 0))
+        self.assertEqual(self.manager.get_page_count(), 1)
+        self.assertEqual(
+            self.manager.read_record(*new_location).values,
+            new_record.values
+        )
+        self.assertEqual(self.manager.get_reusable_pages(), [])
+        self.assert_metadata_valid()
+
+    def test_04_delete_reused_record_and_save(self):
+        location = self.manager.insert_record(
+            Record(["A" * 3500])
         )
 
-        locations.append(location)
+        self.manager.delete_record(*location)
+        self.manager.save_all_pages()
 
-    assert manager.get_page_count() == 1
+        self.assertEqual(self.manager.get_reusable_pages(), [0])
 
-    assert manager.validate_free_space_map()
-    assert manager.validate_reusable_pages()
+    def test_05_recover_reusable_page_after_reload(self):
+        location = self.manager.insert_record(
+            Record(["A" * 3500])
+        )
 
-    print("Page IDs:", manager.get_all_page_ids())
-    print("PASS")
+        self.manager.delete_record(*location)
+        self.manager.save_all_pages()
 
-    # TEST 2: Delete all records.
-    print("\n[TEST 2] Delete All Records")
+        recovered_manager = PageManager(self.database_file)
 
-    for location in locations:
-        manager.delete_record(*location)
+        self.assertEqual(
+            recovered_manager.get_all_page_ids(),
+            [0]
+        )
+        self.assertEqual(
+            recovered_manager.get_reusable_pages(),
+            [0]
+        )
+        self.assert_metadata_valid(recovered_manager)
 
-    assert manager.get_page(0).header.record_count == 0
+    def test_06_reuse_recovered_page(self):
+        location = self.manager.insert_record(
+            Record(["A" * 3500])
+        )
 
-    assert manager.get_reusable_pages() == [0]
+        self.manager.delete_record(*location)
+        self.manager.save_all_pages()
 
-    print("Reusable Pages:", manager.get_reusable_pages())
-    print("PASS")
+        recovered_manager = PageManager(self.database_file)
 
-    # TEST 3: Reuse empty page.
-    print("\n[TEST 3] Reuse Empty Page")
+        record = Record(["E" * 3500])
+        new_location = recovered_manager.insert_record(record)
 
-    new_location = manager.insert_record(
-        Record(["D" * 3500])
-    )
+        self.assertEqual(new_location, (0, 0))
+        self.assertEqual(
+            recovered_manager.read_record(*new_location).values,
+            record.values
+        )
+        self.assertEqual(recovered_manager.get_page_count(), 1)
+        self.assertEqual(recovered_manager.get_reusable_pages(), [])
 
-    print("New Location:", new_location)
+    def test_07_validate_free_space_after_reuse(self):
+        location = self.manager.insert_record(
+            Record(["A" * 3500])
+        )
 
-    assert new_location == (0, 0)
+        self.manager.delete_record(*location)
 
-    assert manager.get_page_count() == 1
+        new_location = self.manager.insert_record(
+            Record(["B" * 3500])
+        )
 
-    assert manager.read_record(*new_location).values == ["D" * 3500]
+        self.assertEqual(new_location, (0, 0))
+        self.assert_metadata_valid()
 
-    assert manager.get_reusable_pages() == []
+    def test_08_empty_database_has_no_reusable_pages(self):
+        self.assertEqual(self.manager.get_all_page_ids(), [])
+        self.assertEqual(self.manager.get_reusable_pages(), [])
 
-    print("Existing empty page successfully reused.")
-    print("PASS")
+    def test_09_deleting_one_of_multiple_records_does_not_empty_page(self):
+        first = self.manager.insert_record(Record(["A" * 500]))
+        second = self.manager.insert_record(Record(["B" * 500]))
 
-    # TEST 4: Delete and prepare persistence test.
-    print("\n[TEST 4] Prepare Persistence Test")
+        self.assertEqual(first[0], second[0])
 
-    manager.delete_record(*new_location)
+        self.manager.delete_record(*first)
 
-    manager.save_all_pages()
+        self.assertEqual(
+            self.manager.get_page(first[0]).header.record_count,
+            1
+        )
+        self.assertNotIn(
+            first[0],
+            self.manager.get_reusable_pages()
+        )
+        self.assertEqual(
+            self.manager.read_record(*second).values,
+            ["B" * 500]
+        )
 
-    assert manager.get_reusable_pages() == [0]
+    def test_10_multiple_empty_pages_are_tracked(self):
+        locations = []
 
-    print("PASS")
+        for value in ("A", "B", "C"):
+            locations.append(
+                self.manager.insert_record(
+                    Record([value * 4000])
+                )
+            )
 
-    # TEST 5: Recover reusable page after reload.
-    print("\n[TEST 5] Reusable Page Recovery")
+        self.assertEqual(
+            [location[0] for location in locations],
+            [0, 1, 2]
+        )
 
-    manager2 = PageManager(database_file)
+        for location in locations:
+            self.manager.delete_record(*location)
 
-    print("Recovered Pages:", manager2.get_all_page_ids())
+        self.assertEqual(
+            self.manager.get_reusable_pages(),
+            [0, 1, 2]
+        )
+        self.assert_metadata_valid()
 
-    print("Recovered Reusable Pages:", manager2.get_reusable_pages())
+    def test_11_reuse_one_of_multiple_empty_pages(self):
+        locations = []
 
-    assert manager2.get_reusable_pages() == [0]
+        for value in ("A", "B", "C"):
+            locations.append(
+                self.manager.insert_record(
+                    Record([value * 4000])
+                )
+            )
 
-    assert manager2.validate_free_space_map()
-    assert manager2.validate_reusable_pages()
+        for location in locations:
+            self.manager.delete_record(*location)
 
-    print("PASS")
+        new_record = Record(["D" * 3500])
+        new_location = self.manager.insert_record(new_record)
 
-    # TEST 6: Reuse recovered page.
-    print("\n[TEST 6] Reuse After Reload")
+        self.assertEqual(new_location, (0, 0))
+        self.assertEqual(
+            self.manager.get_reusable_pages(),
+            [1, 2]
+        )
+        self.assertEqual(
+            self.manager.read_record(*new_location).values,
+            new_record.values
+        )
+        self.assert_metadata_valid()
 
-    final_location = manager2.insert_record(
-        Record(["E" * 3500])
-    )
+    def test_12_repeated_reuse_cycles(self):
+        for index in range(5):
+            record = Record([str(index) * 3500])
 
-    assert final_location == (0, 0)
+            location = self.manager.insert_record(record)
 
-    assert manager2.read_record(*final_location).values == ["E" * 3500]
+            self.assertEqual(location, (0, 0))
+            self.assertEqual(
+                self.manager.read_record(*location).values,
+                record.values
+            )
 
-    assert manager2.get_page_count() == 1
+            self.manager.delete_record(*location)
 
-    assert manager2.get_reusable_pages() == []
+            self.assertEqual(
+                self.manager.get_reusable_pages(),
+                [0]
+            )
 
-    print("Final Location:", final_location)
-    print("PASS")
+        self.assertEqual(self.manager.get_page_count(), 1)
+        self.assert_metadata_valid()
 
-    # TEST 7: Validate free-space tracking.
-    print("\n[TEST 7] Validate Free Space Map")
+    def test_13_reusable_page_state_survives_multiple_reloads(self):
+        location = self.manager.insert_record(
+            Record(["A" * 3500])
+        )
 
-    assert manager2.validate_free_space_map()
+        self.manager.delete_record(*location)
+        self.manager.save_all_pages()
 
-    assert manager2.validate_reusable_pages()
+        first_reload = PageManager(self.database_file)
 
-    print("Free Space Map:", manager2.get_free_space_map())
-    print("PASS")
+        self.assertEqual(first_reload.get_reusable_pages(), [0])
+
+        first_reload.save_all_pages()
+
+        second_reload = PageManager(self.database_file)
+
+        self.assertEqual(second_reload.get_reusable_pages(), [0])
+        self.assert_metadata_valid(second_reload)
 
 
-print("\n================================")
-print("ALL PAGE REUSE TESTS PASSED")
-print("================================")
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
