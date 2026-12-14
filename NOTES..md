@@ -2909,3 +2909,105 @@ Current limitations and connection with Chapter 6.
      - JOIN Optimization
 
 ** Main objective: ** `Understand how databases combine records from multiple tables, how different JOIN algorithms work, and how MyRDB can execute multi-table JOIN queries efficiently.`
+
+
+# 5.11 – End-to-End Query Processing & Performance Analysis
+
+## **1. End-to-End Query Processing**
+
+It is the complete process of executing an SQL query, from receiving the query to returning the final result.
+
+Example:
+
+```
+SELECT * FROM students WHERE id = 10;
+```
+
+## **2. Query Processing Stages**
+
+A database performs these major steps:
+
+1. Query Input
+2. SQL Parsing
+3. Semantic Validation
+4. Query Optimization
+5. Query Execution
+6. Storage Access
+7. Result Generation
+
+## **3. Query Performance**
+
+Query performance measures how efficiently a database executes queries.
+
+Important metrics:
+
+- Execution Time
+- Latency
+- Throughput
+- Memory Usage
+- Disk I/O
+
+## **4. Query Optimization**
+
+Query optimization selects an efficient way to execute a query.
+
+Example:
+
+- Full Table Scan
+- Index Scan
+
+The database chooses a suitable strategy based on estimated execution cost.
+
+## **5. Performance Factors**
+
+- Table size.
+- Index availability.
+- Query complexity.
+- Memory availability.
+- Disk I/O.
+- Data distribution.
+
+## **6. Benchmarking**
+
+Benchmarking measures database performance through tests such as:
+
+- INSERT testing.
+- SELECT testing.
+- UPDATE and DELETE testing.
+- JOIN performance.
+- Index performance.
+
+## **7. EXPLAIN**
+
+`EXPLAIN` displays the execution strategy selected for a query.
+
+It helps identify:
+
+- Index usage.
+- Table scans.
+- JOIN methods.
+- Estimated rows.
+- Execution cost.
+
+## **8. MyRDB Connection**
+
+Our planned architecture:
+
+`SQL → Parser → Validator → Optimizer → Executor → Storage Engine → Result`
+
+We will eventually benchmark MyRDB's query execution, storage operations and indexing performance.
+
+**Implementation status:** Complete query optimization, EXPLAIN and performance analysis are planned; they are not yet confirmed as implemented.
+
+## **9. Important Terms**
+
+- End-to-End Query Processing
+- Query Optimization
+- Execution Time
+- Throughput
+- Latency
+- Disk I/O
+- Benchmarking
+- EXPLAIN
+
+** Key understanding: ** `Chapter 5 connects SQL processing with physical storage and explains how a database executes queries efficiently.`
