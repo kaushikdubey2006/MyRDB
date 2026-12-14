@@ -2801,3 +2801,111 @@ Current limitations and connection with Chapter 6.
      Record Locator
 
 `Main objective: Understand how databases modify records, handle record growth, relocate records between pages and maintain index consistency during UPDATE operations.`
+
+# 5.10 – JOIN Algorithms & Multi-table Query Processing
+
+### **1. JOIN Fundamentals**
+
+     - Meaning and purpose of JOIN.
+     - Why databases use JOINs.
+     - Combining related records from multiple tables.
+
+### **2. Types of SQL JOINs**
+
+     - INNER JOIN.
+     - LEFT JOIN (LEFT OUTER JOIN).
+     - RIGHT JOIN (RIGHT OUTER JOIN).
+     - FULL OUTER JOIN.
+     - CROSS JOIN.
+     - Differences between JOIN types with examples.
+
+### **3. JOIN Processing**
+
+     - Meaning of JOIN processing.
+     - How databases identify matching records.
+     - Steps involved in combining records from multiple tables.
+
+### **4. JOIN Algorithms**
+
+     - Meaning and purpose of JOIN algorithms.
+     - Why databases need different JOIN algorithms.
+     - Factors affecting JOIN algorithm selection.
+
+### **5. Nested Loop Join**
+
+     - Meaning and internal working.
+     - Outer and inner table concepts.
+     - Record-by-record comparison.
+     - Time complexity.
+     - Advantages and limitations.
+
+### **6. Hash Join**
+
+     - Meaning and internal working.
+     - Build phase and Probe phase.
+     - Hash table usage.
+     - Time complexity.
+     - Advantages and limitations.
+
+### **7. Sort-Merge Join**
+
+     - Meaning and internal working.
+     - Sorting both tables using JOIN columns.
+     - Merging and comparing sorted records.
+     - Time complexity.
+     - Advantages and limitations.
+
+### **8. Comparison of JOIN Algorithms**
+
+     - Nested Loop Join vs Hash Join vs Sort-Merge Join.
+     - Memory requirements.
+     - Sorting requirements.
+     - Suitable use cases.
+     - Performance differences.
+
+### **9. Multi-table Query Processing**
+
+     - Meaning of multi-table JOIN.
+     - Joining three or more tables.
+     - Processing multiple JOIN conditions.
+     - Handling intermediate results.
+
+### **10. JOIN Order Optimization**
+
+     - Meaning and importance of JOIN order.
+     - Different possible JOIN sequences.
+     - Table sizes and intermediate results.
+     - Role of the Query Optimizer.
+     - Estimating execution cost.
+
+### **11. JOIN Processing in Real DBMSs**
+
+     - JOIN algorithms used by MySQL.
+     - JOIN algorithms used by PostgreSQL.
+     - JOIN processing in SQL Server.
+     - JOIN processing in SQLite.
+     - Comparison of real-world approaches.
+
+### **12. JOIN Processing in MyRDB**
+
+     - Planned multi-table INNER JOIN support.
+     - JOIN validation and execution.
+     - Initial Nested Loop Join implementation.
+     - Future Hash Join and Sort-Merge Join optimizations.
+     - Interaction with the Query Executor and Storage Engine.
+
+### **13. Important Terms**
+
+     - JOIN
+     - INNER JOIN
+     - LEFT JOIN
+     - RIGHT JOIN
+     - FULL OUTER JOIN
+     - CROSS JOIN
+     - Nested Loop Join
+     - Hash Join
+     - Sort-Merge Join
+     - JOIN Order
+     - JOIN Optimization
+
+** Main objective: ** `Understand how databases combine records from multiple tables, how different JOIN algorithms work, and how MyRDB can execute multi-table JOIN queries efficiently.`
