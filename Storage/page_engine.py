@@ -65,36 +65,111 @@ class PageHeader:
         return header
 
 
+
 # =========================
 # Record
 # =========================
 
 class Record:
 
+    RECORD_MAGIC = b"MR01"
+    COUNT_FORMAT = "<I"
+    LENGTH_FORMAT = "<I"
+
     def __init__(self, values):
-        self.values = values
+        if not isinstance(values, (list, tuple)):
+            raise TypeError("Record values must be a list or tuple")
+
+        self.values = list(values)
 
     def serialize(self):
         """
-        Convert record values into bytes.
+        Serialize record values using a length-prefixed binary format.
+
+        Format:
+            4 bytes  - Record magic
+            4 bytes  - Number of fields
+            Repeated:
+                4 bytes - Field byte length
+                N bytes - UTF-8 field data
         """
 
-        data = "|".join(
-            str(value)
-            for value in self.values
+        result = bytearray(self.RECORD_MAGIC)
+
+        result.extend(
+            struct.pack(self.COUNT_FORMAT, len(self.values))
         )
 
-        return data.encode("utf-8")
+        for value in self.values:
+            field_bytes = str(value).encode("utf-8")
+
+            result.extend(
+                struct.pack(self.LENGTH_FORMAT, len(field_bytes))
+            )
+
+            result.extend(field_bytes)
+
+        return bytes(result)
 
     @classmethod
     def deserialize(cls, data):
         """
-        Convert record bytes back into a Record.
+        Deserialize a length-prefixed binary record.
         """
 
-        text = data.decode("utf-8")
+        if not isinstance(data, bytes):
+            raise TypeError("Serialized record must be bytes")
 
-        values = text.split("|")
+        if len(data) < 8:
+            raise ValueError("Incomplete serialized record")
+
+        if data[:4] != cls.RECORD_MAGIC:
+            raise ValueError("Invalid record format")
+
+        position = 4
+
+        field_count = struct.unpack_from(
+            cls.COUNT_FORMAT,
+            data,
+            position
+        )[0]
+
+        position += struct.calcsize(cls.COUNT_FORMAT)
+
+        values = []
+
+        for _ in range(field_count):
+
+            if position + 4 > len(data):
+                raise ValueError("Incomplete field length")
+
+            field_length = struct.unpack_from(
+                cls.LENGTH_FORMAT,
+                data,
+                position
+            )[0]
+
+            position += 4
+
+            field_end = position + field_length
+
+            if field_end > len(data):
+                raise ValueError("Incomplete field data")
+
+            field_bytes = data[position:field_end]
+
+            try:
+                value = field_bytes.decode("utf-8")
+            except UnicodeDecodeError as error:
+                raise ValueError(
+                    "Invalid UTF-8 field data"
+                ) from error
+
+            values.append(value)
+            position = field_end
+
+        if position != len(data):
+            raise ValueError("Unexpected trailing record data")
 
         return cls(values)
 
@@ -690,59 +765,106 @@ class Page:
 
     def validate(self):
 
+        # 1. Validate page size
         if len(self.data) != PAGE_SIZE:
+            raise ValueError("Invalid page size")
 
-            raise ValueError(
-                "Invalid page size"
-            )
-
+        # 2. Validate page header
         header = PageHeader.unpack(
             self.data[:PAGE_HEADER_SIZE]
         )
 
         if header.magic != PAGE_MAGIC:
-
-            raise ValueError(
-                "Invalid page magic"
-            )
+            raise ValueError("Invalid page magic")
 
         if header.version != FORMAT_VERSION:
-
-            raise ValueError(
-                "Unsupported page format version"
-            )
+            raise ValueError("Unsupported page format version")
 
         if header.page_id != self.page_id:
-
-            raise ValueError(
-                "Page ID mismatch"
-            )
+            raise ValueError("Page ID mismatch")
 
         if header.record_count != self.header.record_count:
-
-            raise ValueError(
-                "Record count mismatch"
-            )
+            raise ValueError("Record count mismatch")
 
         if header.free_space != self.header.free_space:
-
-            raise ValueError(
-                "Free space metadata mismatch"
-            )
+            raise ValueError("Free space metadata mismatch")
 
         if header.record_count < 0:
+            raise ValueError("Invalid record count")
 
-            raise ValueError(
-                "Invalid record count"
-            )
+        # 3. Validate slot directory boundary
+        directory_start = self._slot_directory_start()
 
+        if directory_start < PAGE_HEADER_SIZE:
+            raise ValueError("Slot directory exceeds page boundary")
+
+        # 4. Validate individual slots
+        active_count = 0
+        expected_deleted_slots = set()
+        record_ranges = []
+
+        for slot_id, slot in enumerate(self.slots):
+
+            if not isinstance(slot, tuple) or len(slot) != 2:
+                raise ValueError("Invalid slot entry")
+
+            offset, length = slot
+
+            if (
+                isinstance(offset, bool)
+                or not isinstance(offset, int)
+                or isinstance(length, bool)
+                or not isinstance(length, int)
+            ):
+                raise ValueError("Invalid slot metadata")
+
+            if offset < PAGE_HEADER_SIZE:
+                raise ValueError("Invalid record offset")
+
+            if offset >= PAGE_SIZE:
+                raise ValueError("Record offset exceeds page boundary")
+
+            if length < 0:
+                raise ValueError("Invalid record length")
+
+            if offset + length > PAGE_SIZE:
+                raise ValueError("Record exceeds page boundary")
+
+            if length == 0:
+                expected_deleted_slots.add(slot_id)
+                continue
+
+            if offset + length > directory_start:
+                raise ValueError("Record overlaps slot directory")
+
+            active_count += 1
+            record_ranges.append((offset, offset + length))
+
+        # 5. Validate deleted-slot metadata
+        if self.deleted_slots != expected_deleted_slots:
+            raise ValueError("Deleted slot metadata mismatch")
+
+        # 6. Validate record count
+        if active_count != header.record_count:
+            raise ValueError("Record count does not match slot directory")
+
+        # 7. Detect overlapping active records
+        record_ranges.sort()
+
+        for index in range(1, len(record_ranges)):
+
+            previous_end = record_ranges[index - 1][1]
+            current_start = record_ranges[index][0]
+
+            if current_start < previous_end:
+                raise ValueError("Active records overlap")
+
+        # 8. Validate free-space calculation
         if self.header.free_space != self.calculate_free_space():
-
-            raise ValueError(
-                "Incorrect free space calculation"
-            )
+            raise ValueError("Incorrect free space calculation")
 
         return True
+
 
 
 # =========================
