@@ -1,143 +1,242 @@
 
-from pathlib import Path
 import tempfile
+import unittest
+from pathlib import Path
 
 from storage.page_manager import PageManager
 from storage.page_engine import Record
 
 
-print("=== MyRDB Free Space Management Test ===")
+class TestFreeSpaceManagement(unittest.TestCase):
 
-with tempfile.TemporaryDirectory() as temp_dir:
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.database_file = Path(self.temp_dir.name) / "free_space.db"
+        self.manager = PageManager(self.database_file)
 
-    database_file = Path(temp_dir) / "free_space.db"
+    def tearDown(self):
+        self.temp_dir.cleanup()
 
-    manager = PageManager(database_file)
+    def create_records(self):
+        locations = []
 
-    # TEST 1: Insert records.
-    print("\n[TEST 1] Free Space Tracking After Insert")
+        for value in ("A", "B", "C"):
+            locations.append(
+                self.manager.insert_record(
+                    Record([value * 1000])
+                )
+            )
 
-    location_a = manager.insert_record(
-        Record(["A" * 1000])
-    )
+        return locations
 
-    location_b = manager.insert_record(
-        Record(["B" * 1000])
-    )
+    def assert_free_space_consistent(self, manager=None):
+        manager = manager or self.manager
 
-    location_c = manager.insert_record(
-        Record(["C" * 1000])
-    )
+        for page_id in manager.get_all_page_ids():
+            expected = manager.get_page(
+                page_id
+            ).calculate_free_space()
 
-    for page_id in manager.get_all_page_ids():
+            actual = manager.get_page_free_space(page_id)
 
-        expected = manager.get_page(page_id).calculate_free_space()
+            self.assertEqual(
+                actual,
+                expected,
+                f"Free-space mismatch on page {page_id}"
+            )
 
-        actual = manager.get_page_free_space(page_id)
+    def test_01_tracking_after_insert(self):
+        self.create_records()
 
-        assert actual == expected
+        self.assert_free_space_consistent()
 
-        print(f"Page {page_id}: {actual} bytes")
-
-    print("PASS")
-
-    # TEST 2: Delete a record.
-    print("\n[TEST 2] Tracking After Delete")
-
-    manager.delete_record(*location_a)
-
-    expected = manager.get_page(0).calculate_free_space()
-
-    actual = manager.get_page_free_space(0)
-
-    assert actual == expected
-
-    print("Updated free space:", actual)
-    print("PASS")
-
-    # TEST 3: Update a record.
-    print("\n[TEST 3] Tracking After Update")
-
-    updated_location = manager.update_record(
-        *location_b,
-        Record(["B" * 1200])
-    )
-
-    page_id = updated_location[0]
-
-    expected = manager.get_page(page_id).calculate_free_space()
-
-    actual = manager.get_page_free_space(page_id)
-
-    assert actual == expected
-
-    print("Updated location:", updated_location)
-    print("Free space:", actual)
-    print("PASS")
-
-    # TEST 4: Compaction tracking.
-    print("\n[TEST 4] Tracking After Compaction")
-
-    manager.compact_page(0)
-
-    expected = manager.get_page(0).calculate_free_space()
-
-    actual = manager.get_page_free_space(0)
-
-    assert actual == expected
-
-    print("Free space after compaction:", actual)
-    print("PASS")
-
-    # TEST 5: Page selection.
-    print("\n[TEST 5] Page Selection")
-
-    selected_page = manager.find_page_with_free_space(100)
-
-    assert selected_page is not None
-
-    assert (
-        manager.get_page_free_space(
-            selected_page.header.page_id
-        ) >= 100
-    )
-
-    print("Selected Page:", selected_page.header.page_id)
-    print("PASS")
-
-    # TEST 6: Rebuild map.
-    print("\n[TEST 6] Rebuild Free Space Map")
-
-    rebuilt_map = manager.rebuild_free_space_map()
-
-    for page_id, free_space in rebuilt_map.items():
-
-        assert free_space == (
-            manager.get_page(page_id).calculate_free_space()
+        self.assertTrue(
+            self.manager.validate_free_space_map()
         )
 
-    print("Rebuilt Map:", rebuilt_map)
-    print("PASS")
+    def test_02_tracking_after_delete(self):
+        location_a, _, _ = self.create_records()
 
-    # TEST 7: Persistence after reload.
-    print("\n[TEST 7] Persistence After Reload")
+        self.manager.delete_record(*location_a)
 
-    manager.save_all_pages()
+        self.assert_free_space_consistent()
 
-    manager2 = PageManager(database_file)
+        self.assertTrue(
+            self.manager.validate_free_space_map()
+        )
 
-    for page_id in manager2.get_all_page_ids():
+    def test_03_tracking_after_update(self):
+        _, location_b, _ = self.create_records()
 
-        expected = manager2.get_page(page_id).calculate_free_space()
+        updated_location = self.manager.update_record(
+            *location_b,
+            Record(["B" * 1200])
+        )
 
-        actual = manager2.get_page_free_space(page_id)
+        self.assert_free_space_consistent()
 
-        assert actual == expected
+        self.assertEqual(
+            self.manager.read_record(*updated_location).values,
+            ["B" * 1200]
+        )
 
-    print("Recovered Map:", manager2.free_space_map)
-    print("PASS")
+    def test_04_tracking_after_compaction(self):
+        location_a, _, _ = self.create_records()
+
+        self.manager.delete_record(*location_a)
+
+        self.manager.compact_page(0)
+
+        self.assert_free_space_consistent()
+
+        self.assertTrue(
+            self.manager.get_page(0).validate()
+        )
+
+    def test_05_select_page_with_sufficient_space(self):
+        self.create_records()
+
+        selected_page = self.manager.find_page_with_free_space(100)
+
+        self.assertIsNotNone(selected_page)
+
+        self.assertGreaterEqual(
+            self.manager.get_page_free_space(
+                selected_page.header.page_id
+            ),
+            100
+        )
+
+    def test_06_rebuild_free_space_map(self):
+        self.create_records()
+
+        rebuilt_map = self.manager.rebuild_free_space_map()
+
+        for page_id, free_space in rebuilt_map.items():
+            self.assertEqual(
+                free_space,
+                self.manager.get_page(page_id).calculate_free_space()
+            )
+
+        self.assertTrue(
+            self.manager.validate_free_space_map()
+        )
+
+    def test_07_persistence_after_reload(self):
+        self.create_records()
+
+        self.manager.save_all_pages()
+
+        recovered_manager = PageManager(self.database_file)
+
+        self.assert_free_space_consistent(recovered_manager)
+
+        self.assertTrue(
+            recovered_manager.validate_free_space_map()
+        )
+
+    def test_08_zero_space_request(self):
+        self.create_records()
+
+        selected_page = self.manager.find_page_with_free_space(0)
+
+        self.assertIsNotNone(selected_page)
+
+    def test_09_negative_space_request(self):
+        with self.assertRaises(ValueError):
+            self.manager.find_page_with_free_space(-1)
+
+    def test_10_invalid_space_request_types(self):
+        invalid_values = [
+            None,
+            "100",
+            1.5,
+            True,
+            False,
+            [],
+            {}
+        ]
+
+        for value in invalid_values:
+            with self.subTest(value=value):
+                with self.assertRaises((TypeError, ValueError)):
+                    self.manager.find_page_with_free_space(value)
+
+    def test_11_excluded_page_ids(self):
+        self.create_records()
+
+        page_ids = self.manager.get_all_page_ids()
+
+        self.assertTrue(page_ids)
+
+        excluded_ids = set(page_ids)
+
+        selected_page = self.manager.find_page_with_free_space(
+            0,
+            exclude_page_ids=excluded_ids
+        )
+
+        self.assertIsNone(selected_page)
+
+    def test_12_repeated_map_rebuild(self):
+        self.create_records()
+
+        first_map = self.manager.rebuild_free_space_map().copy()
+        second_map = self.manager.rebuild_free_space_map().copy()
+
+        self.assertEqual(first_map, second_map)
+
+        self.assertTrue(
+            self.manager.validate_free_space_map()
+        )
+
+    def test_13_tracking_after_page_reuse(self):
+        locations = self.create_records()
+
+        for location in locations:
+            self.manager.delete_record(*location)
+
+        self.assertIn(0, self.manager.get_reusable_pages())
+
+        self.manager.insert_record(
+            Record(["D" * 1000])
+        )
+
+        self.assert_free_space_consistent()
+
+        self.assertTrue(
+            self.manager.validate_free_space_map()
+        )
+
+    def test_14_exact_available_space_boundary(self):
+        self.create_records()
+
+        page_id = self.manager.get_all_page_ids()[0]
+        available_space = self.manager.get_page_free_space(page_id)
+
+        selected_page = self.manager.find_page_with_free_space(
+            available_space
+        )
+
+        self.assertIsNotNone(selected_page)
+        self.assertGreaterEqual(
+            selected_page.calculate_free_space(),
+            available_space
+        )
+
+    def test_15_request_above_available_space(self):
+        self.create_records()
+
+        total_free_space = sum(
+            self.manager.get_free_space_map().values()
+        )
+
+        selected_page = self.manager.find_page_with_free_space(
+            total_free_space + 1
+        )
+
+        self.assertIsNone(selected_page)
 
 
-print("\n================================")
-print("ALL FREE SPACE TESTS PASSED")
-print("================================")
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
