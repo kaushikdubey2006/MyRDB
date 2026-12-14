@@ -1,208 +1,169 @@
 
-from pathlib import Path
 import tempfile
+import unittest
+from pathlib import Path
 
 from storage.page_manager import PageManager
 from storage.page_engine import Record
 
 
-def run_test():
+class TestStorageEngine(unittest.TestCase):
 
-    print("=== MyRDB Chapter 4 Integration Test ===")
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.database_file = Path(self.temp_dir.name) / "integration.db"
+        self.manager = PageManager(self.database_file)
 
-    with tempfile.TemporaryDirectory() as temp_dir:
+    def tearDown(self):
+        self.temp_dir.cleanup()
 
-        database_file = Path(temp_dir) / "integration.db"
-
-        manager = PageManager(database_file)
-
-        # =================================
-        # TEST 1: MULTI-PAGE INSERT
-        # =================================
-
-        print("\n[TEST 1] Multi-Page Insert")
-
-        location_a = manager.insert_record(
+    def create_initial_records(self):
+        location_a = self.manager.insert_record(
             Record(["A" * 4000])
         )
 
-        location_b = manager.insert_record(
+        location_b = self.manager.insert_record(
             Record(["B" * 3000])
         )
 
-        location_c = manager.insert_record(
+        location_c = self.manager.insert_record(
             Record(["C" * 900])
         )
 
-        assert location_a == (0, 0)
-        assert location_b == (1, 0)
-        assert location_c == (1, 1)
+        return location_a, location_b, location_c
 
-        print("Locations:", location_a, location_b, location_c)
-        print("Page IDs:", manager.get_all_page_ids())
-        print("PASS")
+    def test_01_multi_page_insert(self):
+        location_a, location_b, location_c = (
+            self.create_initial_records()
+        )
 
-        # =================================
-        # TEST 2: MULTI-PAGE READ
-        # =================================
+        self.assertEqual(location_a, (0, 0))
+        self.assertEqual(location_b, (1, 0))
+        self.assertEqual(location_c, (1, 1))
 
-        print("\n[TEST 2] Multi-Page Read")
+        self.assertEqual(
+            self.manager.get_all_page_ids(),
+            [0, 1]
+        )
 
-        record_a = manager.read_record(*location_a)
-        record_b = manager.read_record(*location_b)
-        record_c = manager.read_record(*location_c)
+        self.assertEqual(self.manager.get_page_count(), 2)
 
-        assert len(record_a.values[0]) == 4000
-        assert len(record_b.values[0]) == 3000
-        assert len(record_c.values[0]) == 900
+    def test_02_multi_page_read(self):
+        location_a, location_b, location_c = (
+            self.create_initial_records()
+        )
 
-        print("All three records read successfully.")
-        print("PASS")
+        record_a = self.manager.read_record(*location_a)
+        record_b = self.manager.read_record(*location_b)
+        record_c = self.manager.read_record(*location_c)
 
-        # =================================
-        # TEST 3: UPDATE ON SAME PAGE
-        # =================================
+        self.assertEqual(record_a.values, ["A" * 4000])
+        self.assertEqual(record_b.values, ["B" * 3000])
+        self.assertEqual(record_c.values, ["C" * 900])
 
-        print("\n[TEST 3] Update On Same Page")
+    def test_03_update_on_same_page(self):
+        _, location_b, _ = self.create_initial_records()
 
-        updated_b = manager.update_record(
-            location_b[0],
-            location_b[1],
+        updated_location = self.manager.update_record(
+            *location_b,
             Record(["D" * 2500])
         )
 
-        assert updated_b == location_b
+        self.assertEqual(updated_location, location_b)
 
-        result_b = manager.read_record(*updated_b)
+        updated_record = self.manager.read_record(
+            *updated_location
+        )
 
-        assert len(result_b.values[0]) == 2500
-        assert result_b.values[0][0] == "D"
+        self.assertEqual(updated_record.values, ["D" * 2500])
 
-        print("Updated location:", updated_b)
-        print("PASS")
+    def test_04_update_with_relocation(self):
+        _, location_b, _ = self.create_initial_records()
 
-        # =================================
-        # TEST 4: UPDATE WITH RELOCATION
-        # =================================
-
-        print("\n[TEST 4] Update With Relocation")
-
-        relocated_b = manager.update_record(
-            updated_b[0],
-            updated_b[1],
+        updated_location = self.manager.update_record(
+            *location_b,
             Record(["E" * 4000])
         )
 
-        assert relocated_b != updated_b
-        assert relocated_b[0] == 2
+        self.assertNotEqual(updated_location, location_b)
+        self.assertEqual(updated_location[0], 2)
 
-        relocated_record = manager.read_record(*relocated_b)
-
-        assert len(relocated_record.values[0]) == 4000
-        assert relocated_record.values[0][0] == "E"
-
-        print("Old location:", updated_b)
-        print("New location:", relocated_b)
-        print("PASS")
-
-        # =================================
-        # TEST 5: OLD LOCATION DELETED
-        # =================================
-
-        print("\n[TEST 5] Old Location Check")
-
-        try:
-
-            manager.read_record(*updated_b)
-
-            raise AssertionError(
-                "Old record location should be deleted"
-            )
-
-        except ValueError as error:
-
-            assert str(error) == "Record has been deleted"
-
-        print("Old location correctly marked deleted.")
-        print("PASS")
-
-        # =================================
-        # TEST 6: MULTI-PAGE DELETE
-        # =================================
-
-        print("\n[TEST 6] Multi-Page Delete")
-
-        manager.delete_record(
-            location_a[0],
-            location_a[1]
+        updated_record = self.manager.read_record(
+            *updated_location
         )
 
-        try:
+        self.assertEqual(updated_record.values, ["E" * 4000])
 
-            manager.read_record(*location_a)
+    def test_05_old_location_after_relocation(self):
+        _, location_b, _ = self.create_initial_records()
 
-            raise AssertionError(
-                "Deleted record should not be readable"
+        self.manager.update_record(
+            *location_b,
+            Record(["E" * 4000])
+        )
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Record has been deleted"
+        ):
+            self.manager.read_record(*location_b)
+
+    def test_06_multi_page_delete(self):
+        location_a, _, _ = self.create_initial_records()
+
+        self.manager.delete_record(*location_a)
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "Record has been deleted"
+        ):
+            self.manager.read_record(*location_a)
+
+    def test_07_persistence_after_reload(self):
+        _, location_b, location_c = self.create_initial_records()
+
+        relocated_location = self.manager.update_record(
+            *location_b,
+            Record(["E" * 4000])
+        )
+
+        self.manager.save_all_pages()
+
+        recovered_manager = PageManager(self.database_file)
+
+        self.assertEqual(
+            recovered_manager.get_all_page_ids(),
+            [0, 1, 2]
+        )
+
+        recovered_record = recovered_manager.read_record(
+            *relocated_location
+        )
+
+        self.assertEqual(
+            recovered_record.values,
+            ["E" * 4000]
+        )
+
+        recovered_c = recovered_manager.read_record(*location_c)
+
+        self.assertEqual(recovered_c.values, ["C" * 900])
+
+    def test_08_page_validation(self):
+        self.create_initial_records()
+
+        self.manager.save_all_pages()
+
+        recovered_manager = PageManager(self.database_file)
+
+        for page_id in recovered_manager.get_all_page_ids():
+            page = recovered_manager.get_page(page_id)
+
+            self.assertTrue(
+                page.validate(),
+                f"Page {page_id} failed validation"
             )
-
-        except ValueError as error:
-
-            assert str(error) == "Record has been deleted"
-
-        print("Record deleted successfully from Page 0.")
-        print("PASS")
-
-        # =================================
-        # TEST 7: DATABASE PERSISTENCE
-        # =================================
-
-        print("\n[TEST 7] Persistence After Reload")
-
-        manager.save_all_pages()
-
-        manager2 = PageManager(database_file)
-
-        assert manager2.get_all_page_ids() == [0, 1, 2]
-
-        recovered = manager2.read_record(*relocated_b)
-
-        assert len(recovered.values[0]) == 4000
-        assert recovered.values[0][0] == "E"
-
-        recovered_c = manager2.read_record(*location_c)
-
-        assert len(recovered_c.values[0]) == 900
-
-        print("Recovered Page IDs:", manager2.get_all_page_ids())
-        print("Relocated record recovered successfully.")
-        print("PASS")
-
-        # =================================
-        # TEST 8: PAGE VALIDATION
-        # =================================
-
-        print("\n[TEST 8] Page Validation")
-
-        for page_id in manager2.get_all_page_ids():
-
-            page = manager2.get_page(page_id)
-
-            assert page.validate() is True
-
-            print(f"Page {page_id}: Valid")
-
-        print("PASS")
-
-        # =================================
-        # FINAL RESULT
-        # =================================
-
-        print("\n=================================")
-        print("ALL CHAPTER 4 TESTS PASSED")
-        print("Total Pages:", manager2.get_page_count())
-        print("Page IDs:", manager2.get_all_page_ids())
-        print("=================================")
 
 
 if __name__ == "__main__":
-    run_test()
+    unittest.main(verbosity=2)
