@@ -1,2 +1,8 @@
 __pycache__/
 *.py[cod]
+
+# Runtime database files
+data/databases/
+data/backups/
+data/checkpoints/
+data/engine.wal
