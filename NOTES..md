@@ -1783,7 +1783,7 @@ Component Differences
 
 ### MyRDB Connection
 
-The existing configuration defines 4096-byte pages, and the page engine provides the lower-level foundation. The full Storage Engine is a target design and is not yet implemented.
+The existing configuration defines 4096-byte pages. The Storage Engine is now implemented through three coordinated components: Database Manager, Table Manager, and Storage Engine Facade. These components connect database and table management with the existing Page Manager and binary page storage.
 
 
 ## 4.2 Multiple Page Management
@@ -1810,8 +1810,9 @@ Page Location
 
 Page size is fixed at 4096 bytes, so a page's starting file position is Page ID × 4096. Thus, Page 0 starts at byte 0, Page 1 at 4096, Page 2 at 8192, and Page 3 at 12288. If a record starts at offset 100 inside Page 2, its absolute file position is 8192 + 100 = 8292 bytes.
 
-The page offset identifies where the page begins in the database file; the record offset identifies where a record begins inside that page. The full multi-page coordination and persistent page tracking are planned, not yet implemented.
+The page offset identifies where the page begins in the database file; the record offset identifies where a record begins inside that page.
 
+MyRDB implements multi-page coordination through PageManager. It tracks page IDs, allocates new pages, selects pages with sufficient free space, and reconstructs page metadata when an existing database file is reopened. The free-space map and reusable-page tracking are rebuilt in memory from the stored pages rather than maintained as separate persistent indexes.
 
 ## 4.3 Page Allocation and the Page Manager
 
@@ -1826,7 +1827,7 @@ Page Manager Responsibilities
 5. Coordinate page reads and writes.
 6. Help maintain consistent page metadata.
 
-These responsibilities describe the planned design; the complete Page Manager is not implemented yet.
+MyRDB implements these responsibilities in storage/page_manager.py. PageManager tracks existing pages, selects suitable pages, allocates and initializes new pages, coordinates page reads and writes, and maintains free-space and reusable-page metadata.
 
 
 New Page Initialization — Planned Steps
