@@ -1,4 +1,4 @@
-
+from unittest.mock import patch
 import json
 import tempfile
 import unittest
@@ -141,7 +141,86 @@ class TestTableManager(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             reopened_manager.open_table("students")
 
+    def test_create_table_rolls_back_on_page_manager_failure(self):
+        with patch(
+            "engine.table_manager.PageManager",
+            side_effect=OSError("Simulated initialization failure")
+        ):
+            with self.assertRaises(OSError):
+                self.manager.create_table("students")
+
+        self.assertFalse(
+            (self.database_path / "tables" / "students.db").exists()
+        )
+
+        self.assertNotIn("students", self.manager.catalog)
+        self.assertEqual(self.manager.list_tables(), [])
+
+    def test_drop_table_preserves_catalog_on_file_deletion_failure(self):
+        manager = self.manager.create_table("students")
+        table_file = (
+            self.database_path / "tables" / "students.db"
+        )
+
+        original_rename = Path.rename
+
+        def fail_table_rename(path, target, *args, **kwargs):
+            if path.name == "students.db":
+                raise OSError("Simulated file deletion failure")
+
+            return original_rename(path, target, *args, **kwargs)
+
+        with patch.object(Path, "rename", new=fail_table_rename):
+            with self.assertRaises(OSError):
+                self.manager.drop_table("students")
+
+        self.assertTrue(table_file.exists())
+        self.assertTrue(self.manager.table_exists("students"))
+        self.assertIs(self.manager.open_table("students"), manager)
+
+    def test_drop_table_rolls_back_on_catalog_write_failure(self):
+        manager = self.manager.create_table("students")
+        table_file = (
+            self.database_path / "tables" / "students.db"
+        )
+
+        with patch.object(
+            self.manager,
+            "_write_catalog",
+            side_effect=OSError("Simulated catalog write failure")
+        ):
+            with self.assertRaises(OSError):
+                self.manager.drop_table("students")
+
+        self.assertTrue(table_file.exists())
+        self.assertTrue(self.manager.table_exists("students"))
+        self.assertIs(self.manager.open_table("students"), manager)
+
+        temporary_file = table_file.with_name(
+            table_file.name + ".deleting"
+        )
+        self.assertFalse(temporary_file.exists())
+
+    def test_catalog_rejects_invalid_storage_mapping(self):
+        catalog_path = self.database_path / "catalog.json"
+        catalog_path.write_text(
+            json.dumps({"students": "../outside.db"}),
+            encoding="utf-8"
+        )
+
+        with self.assertRaises(ValueError):
+            TableManager(self.database_path)
+
+    def test_catalog_rejects_invalid_table_name(self):
+        catalog_path = self.database_path / "catalog.json"
+        catalog_path.write_text(
+            json.dumps({"../outside": "../outside.db"}),
+            encoding="utf-8"
+        )
+
+        with self.assertRaises(ValueError):
+            TableManager(self.database_path)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-

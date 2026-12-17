@@ -1,4 +1,4 @@
-
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -86,6 +86,23 @@ class TestDatabaseManager(unittest.TestCase):
             self.manager.drop_database("college")
 
 
+
+
+    def test_create_database_rolls_back_on_tables_failure(self):
+        original_mkdir = Path.mkdir
+
+        def fail_tables_directory(path, *args, **kwargs):
+            if path.name == "tables":
+                raise OSError("Simulated directory creation failure")
+
+            return original_mkdir(path, *args, **kwargs)
+
+        with patch.object(Path, "mkdir", new=fail_tables_directory):
+            with self.assertRaises(OSError):
+                self.manager.create_database("college")
+
+        self.assertFalse(
+            (self.database_dir / "college").exists()
+        )
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-

@@ -1,4 +1,4 @@
-
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -183,6 +183,20 @@ class TestStorageEngineFacade(unittest.TestCase):
             (self.database_dir / "college").exists()
         )
 
+
+    def test_failed_drop_database_preserves_active_session(self):
+        with patch.object(
+            self.engine.database_manager,
+            "drop_database",
+            side_effect=OSError("Simulated deletion failure")
+        ):
+            with self.assertRaises(OSError):
+                self.engine.drop_database("college")
+
+        self.assertEqual(self.engine.current_database, "college")
+        self.assertEqual(self.engine.current_table, "students")
+        self.assertIsNotNone(self.engine.table_manager)
+        self.assertIsNotNone(self.engine.page_manager)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1,4 +1,3 @@
-
 import json
 import os
 import re
@@ -117,6 +116,7 @@ class TableManager:
     # Create Table
     # =========================
 
+
     def create_table(self, name):
 
         self._validate_table_name(name)
@@ -141,6 +141,8 @@ class TableManager:
             pass
 
         try:
+            manager = PageManager(table_file)
+
             self._write_catalog(new_catalog)
 
         except Exception:
@@ -148,11 +150,10 @@ class TableManager:
             raise
 
         self.catalog = new_catalog
-
-        manager = PageManager(table_file)
         self._page_managers[name] = manager
 
         return manager
+
 
     # =========================
     # Open Table
@@ -205,6 +206,8 @@ class TableManager:
     # Drop Table
     # =========================
 
+
+
     def drop_table(self, name):
 
         self._validate_table_name(name)
@@ -218,14 +221,31 @@ class TableManager:
             self.tables_dir / self.catalog[name]
         )
 
+        temporary_file = table_file.with_name(
+            table_file.name + ".deleting"
+        )
+
+        if temporary_file.exists():
+            raise FileExistsError(
+                "Temporary deletion file already exists"
+            )
+
         new_catalog = self.catalog.copy()
         del new_catalog[name]
 
-        self._write_catalog(new_catalog)
+        if table_file.exists():
+            table_file.rename(temporary_file)
+
+        try:
+            self._write_catalog(new_catalog)
+
+        except Exception:
+            if temporary_file.exists():
+                temporary_file.rename(table_file)
+            raise
 
         self.catalog = new_catalog
         self._page_managers.pop(name, None)
 
-        if table_file.exists():
-            table_file.unlink()
-
+        if temporary_file.exists():
+            temporary_file.unlink()

@@ -1,6 +1,3 @@
-
-from pathlib import Path
-
 from config import DATABASE_DIR
 from engine.database_manager import DatabaseManager
 from engine.table_manager import TableManager
@@ -43,7 +40,10 @@ class StorageEngine:
     def list_databases(self):
         return self.database_manager.list_databases()
 
+
     def drop_database(self, name):
+
+        self.database_manager.drop_database(name)
 
         if name == self.current_database:
             self.current_database = None
@@ -51,7 +51,6 @@ class StorageEngine:
             self.page_manager = None
             self.table_manager = None
 
-        self.database_manager.drop_database(name)
 
     # =========================
     # Table Operations

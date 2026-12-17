@@ -1,4 +1,4 @@
-﻿import re
+import re
 import shutil
 from pathlib import Path
 
@@ -29,6 +29,7 @@ class DatabaseManager:
 
         return path
 
+
     def create_database(self, name):
         self._validate_database_name(name)
         path = self.database_dir / name
@@ -39,7 +40,13 @@ class DatabaseManager:
             )
 
         path.mkdir()
-        (path / "tables").mkdir()
+
+        try:
+            (path / "tables").mkdir()
+        except Exception:
+            shutil.rmtree(path, ignore_errors=True)
+            raise
+
         return path
 
     def open_database(self, name):
