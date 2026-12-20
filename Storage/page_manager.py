@@ -360,6 +360,30 @@ class PageManager:
         page = self.get_page(page_id)
 
         return page.read_record(slot_id)
+    # =========================
+    # Scan Records
+    # =========================
+
+    def scan_records(self):
+
+        records = []
+
+        for page_id in self.get_all_page_ids():
+
+            page = self.get_page(page_id)
+
+            for slot_id in range(len(page.slots)):
+
+                if slot_id in page.deleted_slots:
+                    continue
+
+                record = page.read_record(slot_id)
+
+                records.append(
+                    ((page_id, slot_id), record)
+                )
+
+        return records
 
     # =========================
     # Update Record
