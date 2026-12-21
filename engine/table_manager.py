@@ -2,6 +2,7 @@ import json
 import os
 import re
 from pathlib import Path
+from engine.schema_manager import SchemaManager
 
 from config import DATABASE_EXTENSION
 from storage.page_manager import PageManager
@@ -33,7 +34,7 @@ class TableManager:
             self._write_catalog({})
 
         self.catalog = self._load_catalog()
-
+        self.schema_manager = SchemaManager(self.database_path)
     # =========================
     # Table Name Validation
     # =========================
@@ -115,9 +116,7 @@ class TableManager:
     # =========================
     # Create Table
     # =========================
-
-
-    def create_table(self, name):
+    def create_table(self, name, schema=None):
 
         self._validate_table_name(name)
 
@@ -140,12 +139,21 @@ class TableManager:
         with open(table_file, "xb"):
             pass
 
+        schema_saved = False
+
         try:
             manager = PageManager(table_file)
+
+            if schema is not None:
+                self.schema_manager.save_schema(name, schema)
+                schema_saved = True
 
             self._write_catalog(new_catalog)
 
         except Exception:
+            if schema_saved:
+                self.schema_manager.drop_schema(name)
+
             table_file.unlink(missing_ok=True)
             raise
 
@@ -153,6 +161,7 @@ class TableManager:
         self._page_managers[name] = manager
 
         return manager
+
 
 
     # =========================
@@ -206,8 +215,6 @@ class TableManager:
     # Drop Table
     # =========================
 
-
-
     def drop_table(self, name):
 
         self._validate_table_name(name)
@@ -233,15 +240,29 @@ class TableManager:
         new_catalog = self.catalog.copy()
         del new_catalog[name]
 
+        schema_exists = self.schema_manager.schema_exists(name)
+
+        old_schema = None
+
+        if schema_exists:
+            old_schema = self.schema_manager.get_schema(name)
+
         if table_file.exists():
             table_file.rename(temporary_file)
 
         try:
+            if schema_exists:
+                self.schema_manager.drop_schema(name)
+
             self._write_catalog(new_catalog)
 
         except Exception:
+            if schema_exists and not self.schema_manager.schema_exists(name):
+                self.schema_manager.save_schema(name, old_schema)
+
             if temporary_file.exists():
                 temporary_file.rename(table_file)
+
             raise
 
         self.catalog = new_catalog

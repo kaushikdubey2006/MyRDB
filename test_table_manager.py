@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 
 from engine.table_manager import TableManager
+from engine.schema import ColumnDefinition, TableSchema
 from storage.page_manager import PageManager
-
 
 class TestTableManager(unittest.TestCase):
 
@@ -220,6 +220,180 @@ class TestTableManager(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             TableManager(self.database_path)
+
+    # =========================
+    # Schema Integration Tests
+    # =========================
+
+    def test_create_table_with_schema(self):
+
+        schema = TableSchema([
+            ColumnDefinition("id", "INT"),
+            ColumnDefinition("name", "VARCHAR", 100)
+        ])
+
+        self.manager.create_table("students", schema)
+
+        self.assertTrue(
+            self.manager.schema_manager.schema_exists("students")
+        )
+
+        self.assertEqual(
+            self.manager.schema_manager.get_schema("students").to_dict(),
+            schema.to_dict()
+        )
+
+    def test_create_table_without_schema_remains_supported(self):
+
+        self.manager.create_table("students")
+
+        self.assertTrue(self.manager.table_exists("students"))
+        self.assertFalse(
+            self.manager.schema_manager.schema_exists("students")
+        )
+
+    def test_schema_persists_after_reopening_table_manager(self):
+
+        schema = TableSchema([
+            ColumnDefinition("id", "INT"),
+            ColumnDefinition("name", "VARCHAR", 50)
+        ])
+
+        self.manager.create_table("students", schema)
+
+        reopened_manager = TableManager(self.database_path)
+
+        self.assertTrue(
+            reopened_manager.schema_manager.schema_exists("students")
+        )
+
+        self.assertEqual(
+            reopened_manager.schema_manager.get_schema(
+                "students"
+            ).to_dict(),
+            schema.to_dict()
+        )
+
+    def test_drop_table_removes_schema(self):
+
+        schema = TableSchema([
+            ColumnDefinition("id", "INT")
+        ])
+
+        self.manager.create_table("students", schema)
+        self.manager.drop_table("students")
+
+        self.assertFalse(
+            self.manager.schema_manager.schema_exists("students")
+        )
+
+    def test_drop_table_rolls_back_schema_on_catalog_failure(self):
+
+        schema = TableSchema([
+            ColumnDefinition("id", "INT")
+        ])
+
+        self.manager.create_table("students", schema)
+
+        with patch.object(
+            self.manager,
+            "_write_catalog",
+            side_effect=OSError("Simulated catalog failure")
+        ):
+            with self.assertRaises(OSError):
+                self.manager.drop_table("students")
+
+        self.assertTrue(self.manager.table_exists("students"))
+
+        self.assertEqual(
+            self.manager.schema_manager.get_schema(
+                "students"
+            ).to_dict(),
+            schema.to_dict()
+        )
+
+    def test_create_table_rolls_back_schema_on_catalog_failure(self):
+
+        schema = TableSchema([
+            ColumnDefinition("id", "INT")
+        ])
+
+        with patch.object(
+            self.manager,
+            "_write_catalog",
+            side_effect=OSError("Simulated catalog failure")
+        ):
+            with self.assertRaises(OSError):
+                self.manager.create_table("students", schema)
+
+        self.assertFalse(self.manager.table_exists("students"))
+
+        self.assertFalse(
+            self.manager.schema_manager.schema_exists("students")
+        )
+
+        self.assertFalse(
+            (
+                self.database_path
+                / "tables"
+                / "students.db"
+            ).exists()
+        )
+
+    def test_multiple_tables_keep_separate_schemas(self):
+
+        students_schema = TableSchema([
+            ColumnDefinition("student_id", "INT")
+        ])
+
+        teachers_schema = TableSchema([
+            ColumnDefinition("teacher_id", "INT"),
+            ColumnDefinition("name", "VARCHAR", 80)
+        ])
+
+        self.manager.create_table("students", students_schema)
+        self.manager.create_table("teachers", teachers_schema)
+
+        self.assertEqual(
+            self.manager.schema_manager.get_schema(
+                "students"
+            ).to_dict(),
+            students_schema.to_dict()
+        )
+
+        self.assertEqual(
+            self.manager.schema_manager.get_schema(
+                "teachers"
+            ).to_dict(),
+            teachers_schema.to_dict()
+        )
+
+    def test_dropping_one_table_preserves_other_schema(self):
+
+        students_schema = TableSchema([
+            ColumnDefinition("student_id", "INT")
+        ])
+
+        teachers_schema = TableSchema([
+            ColumnDefinition("teacher_id", "INT")
+        ])
+
+        self.manager.create_table("students", students_schema)
+        self.manager.create_table("teachers", teachers_schema)
+
+        self.manager.drop_table("students")
+
+        self.assertFalse(
+            self.manager.schema_manager.schema_exists("students")
+        )
+
+        self.assertEqual(
+            self.manager.schema_manager.get_schema(
+                "teachers"
+            ).to_dict(),
+            teachers_schema.to_dict()
+        )
+
 
 
 if __name__ == "__main__":
